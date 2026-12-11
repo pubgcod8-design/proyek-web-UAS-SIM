@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIPOS-NOKEN — Sistem Informasi & DSS Posyandu Digital</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+</head>
+<body>
+
+  <!-- NAVBAR STICKY ATAS -->
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="#beranda" class="brand">
+        <div class="brand-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-title">SIPOS<span class="accent">-NOKEN</span></span>
+          <span class="brand-sub">DSS Posyandu Kampung</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" id="navLinks">
+        <a href="#beranda">Beranda</a>
+        <a href="#kriteria">Kriteria</a>
+        <a href="#kelola-data">Input & Data</a>
+        <a href="#bobot-dss">Bobot SAW</a>
+        <a href="#hasil-ranking">Hasil Ranking</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <a href="#hasil-ranking" class="btn-nav">Lihat Prioritas</a>
+    </div>
+    <div class="noken-ribbon"></div>
+  </header>
+
+  <!-- SECTION 1: HERO & PROFIL KAMPUNG -->
+  <section id="beranda" class="hero-section">
+    <div class="container hero-grid">
+      <div class="hero-content">
+        <span class="pill-badge">Sistem Informasi Manajemen • Tema D</span>
+        <h1>Sistem Informasi Posyandu Digital & Pemetaan Gizi Anak</h1>
+        <p class="hero-desc">
+          Platform pendukung keputusan berbasis metode <strong>Simple Additive Weighting (SAW)</strong> untuk membantu kader Posyandu dan aparat kampung memetakan balita prioritas penerima Makanan Tambahan (PMT) secara objektif dan transparan sesuai <strong>Filosofi Noken Papua</strong>.
+        </p>
+
+        <div class="hero-actions">
+          <a href="#hasil-ranking" class="btn-primary">Lihat Hasil Perankingan</a>
+          <a href="#kelola-data" class="btn-outline">+ Input / Impor Data Riil</a>
+        </div>
+
+        <div class="hero-stats">
+          <div class="stat-item">
+            <strong id="statTotalBalita">25</strong>
+            <span>Balita Terdata Riil</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-item">
+            <strong id="statPrioritas1">Bintang</strong>
+            <span>Prioritas Utama (#1)</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-item">
+            <strong>4 Kriteria</strong>
+            <span>Antropometri (Cost)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <div class="visual-card">
+          <img src="aset/dokumentasi.jpeg" alt="Dokumentasi Survei Posyandu" class="hero-img">
+          <div class="floating-card">
+            <div class="floating-dot"></div>
+            <div>
+              <small>Status Validasi Data Lapangan</small>
+              <strong>Terverifikasi Buku Register Posyandu</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: 4 KRITERIA PENILAIAN (GAYA LAYANAN TERPADU) -->
+  <section id="kriteria" class="section-block bg-white">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Parameter Antropometri</span>
+        <h2>4 Kriteria Pemetaan Kerentanan Gizi</h2>
+        <p>Seluruh kriteria bersifat <strong>Cost</strong>: semakin kecil ukuran fisik balita, semakin tinggi tingkat kerentanan dan prioritas intervensinya.</p>
+      </div>
+
+      <div class="cards-4">
+        <div class="service-card">
+          <div class="icon-box teal">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 3v18M5 8h14M7 16h10"/>
+            </svg>
+          </div>
+          <span class="tag-cost">C1 • Bobot Default 35%</span>
+          <h3>Berat Badan (BB)</h3>
+          <p>Mengukur kecukupan asupan nutrisi harian balita dalam satuan kilogram (kg) untuk mendeteksi risiko gizi kurang.</p>
+        </div>
+
+        <div class="service-card">
+          <div class="icon-box amber">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>
+            </svg>
+          </div>
+          <span class="tag-cost">C2 • Bobot Default 30%</span>
+          <h3>Lingkar Lengan (LL)</h3>
+          <p>Indikator cepat (cm) untuk menilai cadangan lemak dan otot sebagai deteksi dini kekurangan energi protein.</p>
+        </div>
+
+        <div class="service-card">
+          <div class="icon-box blue">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2v20M8 6h8M8 12h8M8 18h8"/>
+            </svg>
+          </div>
+          <span class="tag-cost">C3 • Bobot Default 20%</span>
+          <h3>Tinggi Badan (TB)</h3>
+          <p>Memantau pertumbuhan linear jangka panjang (cm) guna mencegah serta menangani risiko <em>stunting</em> sejak dini.</p>
+        </div>
+
+        <div class="service-card">
+          <div class="icon-box terra">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="10" r="6"/><path d="M6 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/>
+            </svg>
+          </div>
+          <span class="tag-cost">C4 • Bobot Default 15%</span>
+          <h3>Lingkar Kepala (LK)</h3>
+          <p>Mengukur perkembangan ukuran lingkar kepala balita (cm) sebagai bagian dari pemantauan tumbuh kembang anak.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: INPUT DATA MANUAL & IMPOR CSV -->
+  <section id="kelola-data" class="section-block bg-soft">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Manajemen Data Terpusat</span>
+        <h2>Input & Impor Data Riil Posyandu</h2>
+        <p>Tambahkan hasil penimbangan balita baru secara satuan atau unggah file CSV hasil rekapitulasi survei lapangan.</p>
+      </div>
+
+      <div class="data-grid">
+        <!-- Form Input -->
+        <div class="panel-card">
+          <h3>Tambah Data Penimbangan Balita</h3>
+          <form id="formBalita" class="form-layout">
+            <div class="input-group full">
+              <label for="nama">Nama Lengkap Balita</label>
+              <input type="text" id="nama" placeholder="Contoh: Yohanes Gebze" required>
+            </div>
+            <div class="input-group">
+              <label for="bb">Berat Badan (kg)</label>
+              <input type="number" step="0.1" id="bb" placeholder="Contoh: 7.4" required>
+            </div>
+            <div class="input-group">
+              <label for="ll">Lingkar Lengan / LL (cm)</label>
+              <input type="number" step="0.1" id="ll" placeholder="Contoh: 13.5" required>
+            </div>
+            <div class="input-group">
+              <label for="tb">Tinggi Badan / TB (cm)</label>
+              <input type="number" step="0.1" id="tb" placeholder="Contoh: 68.5" required>
+            </div>
+            <div class="input-group">
+              <label for="lk">Lingkar Kepala / LK (cm)</label>
+              <input type="number" step="0.1" id="lk" placeholder="Contoh: 43.0" required>
+            </div>
+            <div class="input-group full">
+              <button type="submit" class="btn-primary w-full">+ Simpan & Perbarui Peringkat</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Impor CSV & Filosofi Noken -->
+        <div class="side-stack">
+          <div class="panel-card">
+            <h3>Impor / Ekspor Dataset CSV</h3>
+            <p class="muted-text">Gunakan file <code>data_posyandu.csv</code> dengan kolom <code>nama,bb,tb,lk,ll</code> untuk mengimpor data secara massal.</p>
+            <input type="file" id="fileCsv" accept=".csv" class="file-box">
+            <div class="btn-row">
+              <button type="button" class="btn-secondary" onclick="unduhCSV()">Unduh Dataset CSV</button>
+              <button type="button" class="btn-ghost" onclick="resetData()">Reset 25 Data Awal</button>
+            </div>
+          </div>
+
+          <div class="panel-card noken-box">
+            <span class="pill-noken">Filosofi Noken Papua</span>
+            <h4>Transparansi untuk Musyawarah Kampung</h4>
+            <p>Noken melambangkan keterbukaan dan kejujuran. Sistem ini tidak menyembunyikan cara penilaian—seluruh bobot dan skor akhir ditampilkan terbuka agar kader dan warga sepakat dalam menentukan penerima bantuan.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: SIMULASI BOBOT KRITERIA (WHAT-IF) -->
+  <section id="bobot-dss" class="section-block bg-white">
+    <div class="container">
+      <div class="panel-card border-teal">
+        <div class="bobot-header">
+          <div>
+            <span class="section-tag">Model Perhitungan SAW</span>
+            <h2>Pengaturan Bobot Kriteria (Simulasi Musyawarah)</h2>
+            <p class="muted-text">Geser bobot kepentingan tiap kriteria. Total keseluruhan harus tepat <strong>100%</strong> agar perhitungan aktif.</p>
+          </div>
+          <div id="badgeTotal" class="total-pill valid">Total Bobot: 100%</div>
+        </div>
+
+        <div class="preset-group">
+          <span>Skenario Cepat:</span>
+          <button type="button" class="chip-btn" onclick="setBobot(35, 30, 20, 15)">Standar Gizi (35/30/20/15)</button>
+          <button type="button" class="chip-btn" onclick="setBobot(45, 30, 15, 10)">Prioritas Berat Badan (45/30/15/10)</button>
+          <button type="button" class="chip-btn" onclick="setBobot(25, 25, 25, 25)">Bobot Seimbang (25% Semua)</button>
+        </div>
+
+        <div class="sliders-grid">
+          <div class="slider-card">
+            <div class="slider-label">
+              <span>C1. Berat Badan (BB) — <em>Cost</em></span>
+              <strong id="val_bb">35%</strong>
+            </div>
+            <input type="range" id="w_bb" min="5" max="70" step="5" value="35" oninput="cekBobot()">
+          </div>
+
+          <div class="slider-card">
+            <div class="slider-label">
+              <span>C2. Lingkar Lengan (LL) — <em>Cost</em></span>
+              <strong id="val_ll">30%</strong>
+            </div>
+            <input type="range" id="w_ll" min="5" max="70" step="5" value="30" oninput="cekBobot()">
+          </div>
+
+          <div class="slider-card">
+            <div class="slider-label">
+              <span>C3. Tinggi Badan (TB) — <em>Cost</em></span>
+              <strong id="val_tb">20%</strong>
+            </div>
+            <input type="range" id="w_tb" min="5" max="70" step="5" value="20" oninput="cekBobot()">
+          </div>
+
+          <div class="slider-card">
+            <div class="slider-label">
+              <span>C4. Lingkar Kepala (LK) — <em>Cost</em></span>
+              <strong id="val_lk">15%</strong>
+            </div>
+            <input type="range" id="w_lk" min="5" max="70" step="5" value="15" oninput="cekBobot()">
+          </div>
+        </div>
+
+        <div class="bobot-footer">
+          <button type="button" id="btnHitung" class="btn-primary" onclick="terapkanDanGulir()">Terapkan Bobot & Lihat Peringkat</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: HASIL PERANKINGAN & GRAFIK (GAYA DATATABLES SIPOS) -->
+  <section id="hasil-ranking" class="section-block bg-soft">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Laporan & Analitik Keputusan</span>
+        <h2>Hasil Perankingan Prioritas Intervensi (SAW)</h2>
+        <p>Urutan balita berdasarkan tingkat kerentanan gizi tertinggi (Skor mendekati 1.0000 merupakan prioritas utama).</p>
+      </div>
+
+      <!-- Grafik Batang -->
+      <div class="panel-card mb-24">
+        <div class="card-top-bar">
+          <h3>Visualisasi Top 10 Balita Prioritas Intervensi</h3>
+          <button type="button" class="btn-secondary" onclick="window.print()">Cetak Laporan PDF</button>
+        </div>
+        <canvas id="grafikRanking" height="100"></canvas>
+      </div>
+
+      <!-- Tabel Interaktif ala SIPOS -->
+      <div class="panel-card">
+        <div class="datatable-controls">
+          <div class="entries-control">
+            <label>Show 
+              <select id="jumlahBaris" onchange="gantiHalaman(1)">
+                <option value="10">10</option>
+                <option value="25" selected>25</option>
+                <option value="50">50</option>
+              </select>
+            entries</label>
+          </div>
+
+          <div class="search-control">
+            <label>Search: 
+              <input type="text" id="cariNama" placeholder="Ketik nama balita..." oninput="gantiHalaman(1)">
+            </label>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Peringkat</th>
+                <th>Nama Balita</th>
+                <th>Berat (kg)</th>
+                <th>Tinggi (cm)</th>
+                <th>L. Kepala (cm)</th>
+                <th>L. Lengan (cm)</th>
+                <th>Skor SAW</th>
+                <th>Status Prioritas</th>
+              </tr>
+            </thead>
+            <tbody id="tabelHasil"></tbody>
+          </table>
+        </div>
+
+        <div class="datatable-footer">
+          <span id="infoEntri" class="muted-text">Showing 1 to 25 of 25 entries</span>
+          <div class="pagination-btns" id="paginationBtns"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 6: FAQ ACCORDION -->
+  <section id="faq" class="section-block bg-white">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Panduan Sistem</span>
+        <h2>Frequently Asked Questions (FAQ)</h2>
+        <p>Penjelasan metode perhitungan dan penggunaan sistem untuk kader Posyandu maupun evaluasi akademik.</p>
+      </div>
+
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>Apa itu SIPOS-NOKEN dan bagaimana cara kerjanya?</summary>
+          <p>SIPOS-NOKEN adalah aplikasi Decision Support System (DSS) berbasis web untuk membantu kader Posyandu menentukan urutan balita yang paling membutuhkan bantuan makanan tambahan (PMT) dan kunjungan rumah menggunakan metode Simple Additive Weighting (SAW).</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Mengapa semua kriteria (BB, TB, LK, LL) dikategorikan sebagai Cost?</summary>
+          <p>Dalam pemetaan kerentanan gizi, anak dengan ukuran berat badan, tinggi badan, lingkar kepala, atau lingkar lengan paling kecil justru memiliki risiko paling tinggi. Dengan sifat <em>Cost</em> (<code>Nilai Minimum / Nilai Anak</code>), anak dengan ukuran terkecil memperoleh skor normalisasi tertinggi sehingga menempati Peringkat 1.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Bagaimana jika saat musyawarah kader ingin mengubah bobot penilaian?</summary>
+          <p>Buka bagian <strong>Pengaturan Bobot Kriteria</strong>, geser persentase tiap parameter hingga totalnya tepat 100%, lalu tekan tombol <strong>Terapkan Bobot</strong>. Tabel peringkat dan grafik akan langsung menghitung ulang posisi secara otomatis.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <h3 class="footer-brand">SIPOS-NOKEN</h3>
+        <p>Sistem Informasi Posyandu & Decision Support System Pemetaan Gizi Anak berbasis data riil lapangan dan kearifan lokal Papua.</p>
+      </div>
+      <div>
+        <h4>Menu Utama</h4>
+        <ul>
+          <li><a href="#beranda">Beranda & Profil</a></li>
+          <li><a href="#kriteria">4 Kriteria Penilaian</a></li>
+          <li><a href="#kelola-data">Input & Impor CSV</a></li>
+          <li><a href="#hasil-ranking">Hasil Perankingan SAW</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Informasi Proyek</h4>
+        <ul>
+          <li>Mata Kuliah: Sistem Informasi Manajemen</li>
+          <li>Studi Kasus: Tema D (Posyandu Kampung)</li>
+          <li>Metode DSS: Simple Additive Weighting (SAW)</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>© 2026 SIPOS-NOKEN • Proyek Lapangan Sistem Informasi Manajemen</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
