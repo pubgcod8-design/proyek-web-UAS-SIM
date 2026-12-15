@@ -662,3 +662,41 @@ tbody tr:hover { background: #f8fafc; }
     display: none !important;
   }
 }
+
+/* PROFIL LOKASI SURVEI */
+.profil-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.25rem;
+}
+.profil-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.5rem;
+}
+.profil-card h3 { margin: 0 0 1rem; font-size: 1.1rem; color: var(--primary-dark); }
+.profil-list { margin: 0; }
+.profil-list > div {
+  display: flex;
+  gap: 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px dashed var(--border);
+}
+.profil-list > div:last-child { border-bottom: none; }
+.profil-list dt { flex: 0 0 38%; color: var(--muted); font-size: 0.9rem; }
+.profil-list dd { margin: 0; font-weight: 600; }
+.profil-masalah { grid-column: 1 / -1; border-left: 5px solid var(--terra); }
+.profil-masalah p { margin: 0; color: var(--slate); }
+.isi-nanti {
+  background: #fef3c7;
+  color: #92400e;
+  border-radius: 6px;
+  padding: 0.1rem 0.5rem;
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+@media (max-width: 768px) {
+  .profil-grid { grid-template-columns: 1fr; }
+  .profil-list > div { flex-direction: column; gap: 0.15rem; }
+}

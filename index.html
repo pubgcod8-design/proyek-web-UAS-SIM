@@ -30,6 +30,7 @@
 
       <nav class="nav-links" id="navLinks">
         <a href="#beranda">Beranda</a>
+        <a href="#profil">Profil</a>
         <a href="#kriteria">Kriteria</a>
         <a href="#kelola-data">Input & Data</a>
         <a href="#bobot-dss">Bobot SAW</a>
@@ -59,7 +60,7 @@
 
         <div class="hero-stats">
           <div class="stat-item">
-            <strong id="statTotalBalita">25</strong>
+            <strong id="statTotalBalita">20</strong>
             <span>Balita Terdata Riil</span>
           </div>
           <div class="stat-divider"></div>
@@ -77,7 +78,7 @@
 
       <div class="hero-visual">
         <div class="visual-card">
-          <img src="aset/dokumentasi.jpeg" alt="Dokumentasi Survei Posyandu" class="hero-img">
+          <img src="aset/dokumentasi-survei.jpg" alt="Dokumentasi Survei Posyandu" class="hero-img">
           <div class="floating-card">
             <div class="floating-dot"></div>
             <div>
@@ -85,6 +86,42 @@
               <strong>Terverifikasi Buku Register Posyandu</strong>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 1B: PROFIL LOKASI SURVEI -->
+  <section id="profil" class="section-block">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Profil Lokasi Survei</span>
+        <h2>Posyandu AnimHa, Mopah Lama, Merauke</h2>
+        <p>Data riil dikumpulkan langsung dari buku register Posyandu pada saat survei lapangan.</p>
+      </div>
+
+      <div class="profil-grid">
+        <div class="profil-card">
+          <h3>Identitas Lokasi</h3>
+          <dl class="profil-list">
+            <div><dt>Nama Posyandu</dt><dd>Posyandu AnimHa</dd></div>
+            <div><dt>Alamat</dt><dd>Jl. Garuda, Mopah Lama</dd></div>
+            <div><dt>Wilayah</dt><dd>Kelurahan Rimba Jaya (dikenal warga sebagai Mopah Lama), Distrik Merauke, Kabupaten Merauke</dd></div>
+            <div><dt>Tanggal Survei</dt><dd>8 Desember 2026</dd></div>
+          </dl>
+        </div>
+
+        <div class="profil-card">
+          <h3>Kegiatan Posyandu</h3>
+          <dl class="profil-list">
+            <div><dt>Sumber Data</dt><dd>Buku register Posyandu (BB, TB, LK, LL)</dd></div>
+            <div><dt>Sampel Dipakai</dt><dd>20 balita dengan data lengkap</dd></div>
+          </dl>
+        </div>
+
+        <div class="profil-card profil-masalah">
+          <h3>Masalah Keputusan</h3>
+          <p>Kader dan aparat memiliki sumber daya Makanan Tambahan (PMT) yang terbatas. Sistem ini membantu menentukan <strong>balita mana yang diprioritaskan</strong> berdasarkan ukuran antropometri (BB, TB, LK, LL) dengan metode SAW, sehingga keputusan dapat dijelaskan secara terbuka dalam musyawarah.</p>
         </div>
       </div>
     </div>
@@ -195,7 +232,7 @@
             <input type="file" id="fileCsv" accept=".csv" class="file-box">
             <div class="btn-row">
               <button type="button" class="btn-secondary" onclick="unduhCSV()">Unduh Dataset CSV</button>
-              <button type="button" class="btn-ghost" onclick="resetData()">Reset 25 Data Awal</button>
+              <button type="button" class="btn-ghost" onclick="resetData()">Reset 20 Data Awal</button>
             </div>
           </div>
 
@@ -327,7 +364,7 @@
         </div>
 
         <div class="datatable-footer">
-          <span id="infoEntri" class="muted-text">Showing 1 to 25 of 25 entries</span>
+          <span id="infoEntri" class="muted-text">Showing 1 to 20 of 20 entries</span>
           <div class="pagination-btns" id="paginationBtns"></div>
         </div>
       </div>

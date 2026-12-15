@@ -1,4 +1,4 @@
-// 25 Data Riil Balita dari Buku Register Posyandu
+// 20 Data Riil Balita (lengkap BB/TB/LK/LL) dari Buku Register Posyandu
 const dataAwalPosyandu = [
   { nama: "Bintang", bb: 5.4, tb: 61, lk: 39, ll: 13 },
   { nama: "Ester Waly", bb: 6.5, tb: 59, lk: 41, ll: 14 },
@@ -10,16 +10,11 @@ const dataAwalPosyandu = [
   { nama: "Kaireyna", bb: 8.0, tb: 70, lk: 46, ll: 14 },
   { nama: "Casandra", bb: 8.7, tb: 71, lk: 46, ll: 15 },
   { nama: "Gloria", bb: 8.9, tb: 73, lk: 44, ll: 16 },
-  { nama: "Angel Naar", bb: 9.0, tb: 78, lk: 44, ll: 13 },
   { nama: "Auro Aneta Tulaek", bb: 9.0, tb: 69, lk: 46, ll: 14 },
-  { nama: "Zakarias", bb: 9.0, tb: 76, lk: 46, ll: 14 },
   { nama: "Frans Leandro", bb: 9.0, tb: 78, lk: 44, ll: 15 },
   { nama: "Nataniel Alfaris", bb: 9.5, tb: 75, lk: 46, ll: 15 },
   { nama: "Elsadai", bb: 9.5, tb: 80, lk: 46, ll: 15 },
   { nama: "Muh Faiz", bb: 10.0, tb: 75, lk: 47, ll: 15 },
-  { nama: "Ainun", bb: 10.0, tb: 84.2, lk: 46, ll: 14 },
-  { nama: "Juan Unaola", bb: 10.0, tb: 87, lk: 48, ll: 14 },
-  { nama: "Elvano", bb: 10.1, tb: 78, lk: 44, ll: 15 },
   { nama: "Justin Devano Esau", bb: 11.6, tb: 79, lk: 49, ll: 18 },
   { nama: "Muh Zul Zafran", bb: 12.0, tb: 85.5, lk: 49, ll: 15 },
   { nama: "Juan M Samasi", bb: 12.0, tb: 80, lk: 49, ll: 18 },
@@ -27,7 +22,7 @@ const dataAwalPosyandu = [
   { nama: "Ruth Maria H", bb: 19.0, tb: 106, lk: 52, ll: 18 }
 ];
 
-let dataBalita = JSON.parse(localStorage.getItem('siposNokenData')) || [...dataAwalPosyandu];
+let dataBalita = JSON.parse(localStorage.getItem('siposNokenDataV2')) || [...dataAwalPosyandu];
 let halamanAktif = 1;
 let chartInstance = null;
 
@@ -41,7 +36,7 @@ document.getElementById('formBalita').addEventListener('submit', function(e) {
     lk: parseFloat(document.getElementById('lk').value),
     ll: parseFloat(document.getElementById('ll').value)
   });
-  localStorage.setItem('siposNokenData', JSON.stringify(dataBalita));
+  localStorage.setItem('siposNokenDataV2', JSON.stringify(dataBalita));
   this.reset();
   halamanAktif = 1;
   hitungSAW();
@@ -69,7 +64,7 @@ document.getElementById('fileCsv').addEventListener('change', function(e) {
           count++;
         }
       });
-      localStorage.setItem('siposNokenData', JSON.stringify(dataBalita));
+      localStorage.setItem('siposNokenDataV2', JSON.stringify(dataBalita));
       alert(`Berhasil mengimpor ${count} data balita baru!`);
       halamanAktif = 1;
       hitungSAW();
@@ -89,7 +84,7 @@ function unduhCSV() {
 }
 
 function resetData() {
-  localStorage.removeItem('siposNokenData');
+  localStorage.removeItem('siposNokenDataV2');
   dataBalita = [...dataAwalPosyandu];
   halamanAktif = 1;
   hitungSAW();
