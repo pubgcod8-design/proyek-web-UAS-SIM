@@ -11,9 +11,18 @@ Proyek Lapangan Kelompok, mata kuliah Sistem Informasi Manajemen (SIM), **Tema D
 
 ## Fitur
 1. **Beranda & Profil**: ringkasan sistem dan profil lokasi survei
-2. **Input / Impor Data**: form tambah balita dan impor CSV (PapaParse), ekspor CSV
-3. **Pengaturan Bobot & Sifat**: slider bobot 4 kriteria (total harus 100%), pilihan sifat **Cost/Benefit** per kriteria, dan skenario cepat untuk simulasi What-If saat musyawarah
-4. **Hasil Peringkat**: tabel peringkat SAW dengan pencarian dan paginasi, grafik batang Top 10
+2. **Input / Impor Data**: form tambah balita, impor CSV (PapaParse), unduh dataset CSV, dengan validasi input
+3. **Edit & Hapus per balita**: tombol Edit dan Hapus di setiap baris tabel hasil, jadi salah ketik satu angka tidak perlu mereset seluruh data
+4. **Pengaturan Bobot & Sifat**: slider bobot 4 kriteria (total harus 100%), pilihan sifat **Cost/Benefit** per kriteria, dan skenario cepat untuk simulasi What-If saat musyawarah
+5. **Hasil Peringkat**: tabel peringkat SAW dengan pencarian dan paginasi, grafik batang Top 10, dan **Ekspor Peringkat (CSV)** untuk dibawa ke musyawarah atau laporan
+
+## Login
+Halaman login tampil sebelum beranda. Akun bawaan: **kader** / **posyandu2026** (ganti sebelum demo).
+Sesi berlaku selama tab terbuka, tombol **Keluar** ada di navbar, dan 5 kali salah memicu jeda 30 detik.
+Kata sandi disimpan sebagai hash SHA-256 di `auth.js` (konstanta `AKUN`). Untuk membuat akun/sandi baru:
+`printf 'sipos-noken|kader|sandiBaru' | sha256sum`, lalu tempel hasilnya.
+Catatan: ini web statis tanpa server, jadi login hanya pintu masuk tampilan dan bukan keamanan sungguhan
+(orang yang paham teknis tetap bisa melewatinya). Jangan menyimpan data rahasia di web ini.
 
 ## Metode
 Simple Additive Weighting (SAW). Secara default semua kriteria bersifat **Cost** (semakin kecil ukuran balita,
@@ -54,13 +63,36 @@ nama,bb,tb,lk,ll
 Bintang,5.4,61,39,13
 ```
 Kolom: nama, berat badan (kg), tinggi badan (cm), lingkar kepala (cm), lingkar lengan (cm).
-File contoh: `data_posyandu.csv` (20 data riil).
+File contoh: `data_posyandu.csv` (20 data riil). Pemisah kolom `,` atau `;` dan desimal titik atau koma (`5.4` atau `5,4`) sama-sama terbaca.
+
+### Validasi input dan impor
+Berlaku untuk form maupun impor CSV. Baris atau isian yang melanggar ditolak, dan ringkasannya
+(jumlah masuk, jumlah ditolak, nomor baris beserta alasannya) ditampilkan di halaman.
+
+| Aturan | Keterangan |
+|---|---|
+| Nama | Tidak boleh kosong, maksimal 60 karakter, tidak boleh kembar (huruf besar/kecil dan spasi ekstra diabaikan) |
+| Angka | Tidak boleh kosong, nol, negatif, atau bukan angka |
+| BB | 1-30 kg |
+| TB | 30-130 cm |
+| LK | 25-60 cm |
+| LL | 5-30 cm |
+
+Batas rentang ada di konstanta `BATAS` pada `script.js` dan dapat disesuaikan. Jika ada dua anak yang
+benar-benar bernama sama, beri pembeda pada nama (misalnya inisial orang tua).
+
+### Ekspor peringkat
+Tombol **Ekspor Peringkat (CSV)** mengunduh seluruh peringkat (bukan hanya halaman yang tampil) sesuai
+bobot dan sifat yang sedang dipakai. Di bagian bawah file dicatat bobot, sifat kriteria, jumlah balita,
+dan tanggal ekspor. Jika file terbuka dalam satu kolom di Excel (pengaturan regional Indonesia),
+gunakan Data > From Text/CSV, atau buka lewat Google Sheets.
 
 ## Struktur Folder
 ```
 index.html          halaman utama
 style.css           gaya tampilan
-script.js           logika SAW, input/impor data, grafik
+auth.js             login dan daftar akun
+script.js           logika SAW, validasi, input/edit/hapus/impor/ekspor data, grafik
 sw.js               Service Worker (cache offline)
 lib/                chart.umd.js dan papaparse.min.js (lihat lib/README.md)
 data_posyandu.csv   dataset riil 20 balita

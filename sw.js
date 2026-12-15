@@ -1,11 +1,12 @@
 // Service Worker SIPOS-NOKEN: aplikasi tetap bisa dibuka tanpa internet setelah dibuka sekali.
 // Ubah nomor versi di bawah setiap kali file proyek diperbarui agar cache lama diganti.
-const CACHE = 'sipos-noken-v1';
+const CACHE = 'sipos-noken-v3';
 const ASSETS = [
   './',
   'index.html',
   'style.css',
   'script.js',
+  'auth.js',
   'data_posyandu.csv',
   'aset/dokumentasi-survei.jpg',
   'lib/chart.umd.js',

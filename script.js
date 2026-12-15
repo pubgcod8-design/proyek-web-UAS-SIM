@@ -22,78 +22,389 @@ const dataAwalPosyandu = [
   { nama: "Ruth Maria H", bb: 19.0, tb: 106, lk: 52, ll: 18 }
 ];
 
-let dataBalita = JSON.parse(localStorage.getItem('siposNokenDataV2')) || [...dataAwalPosyandu];
+const KUNCI_DATA = 'siposNokenDataV2';
+const KRITERIA = ['bb', 'tb', 'lk', 'll'];
+
+// Batas kewajaran ukuran balita (0-5 tahun). Nilai di luar rentang ini dianggap salah ketik.
+const BATAS = {
+  bb: { label: 'Berat badan (BB)',    satuan: 'kg', min: 1,  max: 30 },
+  tb: { label: 'Tinggi badan (TB)',   satuan: 'cm', min: 30, max: 130 },
+  lk: { label: 'Lingkar kepala (LK)', satuan: 'cm', min: 25, max: 60 },
+  ll: { label: 'Lingkar lengan (LL)', satuan: 'cm', min: 5,  max: 30 }
+};
+const NAMA_MAKS = 60;
+const MAKS_TAMPIL_DITOLAK = 20;
+
+let dataBalita = muatData();
 let halamanAktif = 1;
 let chartInstance = null;
+let idSedangDiedit = null; // id balita yang sedang diedit di form (null = mode tambah)
+let idSorot = null;        // id baris yang disorot setelah disimpan
 
-// Tambah Data Manual
-document.getElementById('formBalita').addEventListener('submit', function(e) {
-  e.preventDefault();
-  dataBalita.push({
-    nama: document.getElementById('nama').value.trim(),
-    bb: parseFloat(document.getElementById('bb').value),
-    tb: parseFloat(document.getElementById('tb').value),
-    lk: parseFloat(document.getElementById('lk').value),
-    ll: parseFloat(document.getElementById('ll').value)
+// Pengaturan bobot & sifat terakhir yang valid (dipakai bila slider sedang tidak berjumlah 100%)
+let pengaturanTerakhir = {
+  bobot: { bb: 0.35, ll: 0.30, tb: 0.20, lk: 0.15 },
+  sifat: { bb: 'cost', ll: 'cost', tb: 'cost', lk: 'cost' }
+};
+
+/* ============================ UTILITAS ============================ */
+
+function buatId() {
+  return 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function dataAwalBaru() {
+  return dataAwalPosyandu.map(d => ({ id: buatId(), ...d }));
+}
+
+// Data disimpan di LocalStorage; setiap balita diberi id agar bisa diedit/dihapus satu per satu
+function muatData() {
+  try {
+    const tersimpan = JSON.parse(localStorage.getItem(KUNCI_DATA));
+    if (Array.isArray(tersimpan)) {
+      return tersimpan.map(d => ({ ...d, id: d.id || buatId() }));
+    }
+  } catch (e) { /* abaikan: pakai data awal */ }
+  return dataAwalBaru();
+}
+
+function simpanData() {
+  try {
+    localStorage.setItem(KUNCI_DATA, JSON.stringify(dataBalita));
+  } catch (e) { /* LocalStorage tidak tersedia (mode privat): data hanya bertahan selama halaman terbuka */ }
+}
+
+// Escape HTML agar nama dari CSV/form tidak dapat menyisipkan tag
+function esc(teks) {
+  return String(teks).replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
+function normalisasiNama(teks) {
+  return String(teks == null ? '' : teks).replace(/\s+/g, ' ').trim();
+}
+
+function kunciNama(teks) {
+  return normalisasiNama(teks).toLowerCase();
+}
+
+// Angka ketat: menerima "5.4" dan "5,4" (desimal koma ala Excel Indonesia), menolak "5 kg", "abc", "1e3"
+function parseAngka(teks) {
+  const s = String(teks).trim().replace(',', '.');
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
+  return Number(s);
+}
+
+/* ============================ VALIDASI ============================ */
+
+// mentah: { nama, bb, tb, lk, ll } berupa teks. namaTerpakai: Set kunci nama yang sudah ada.
+// Mengembalikan { galat: [pesan...], data: {nama, bb, tb, lk, ll} } (data hanya lengkap jika galat kosong)
+function validasiBalita(mentah, namaTerpakai) {
+  const galat = [];
+  const nama = normalisasiNama(mentah.nama);
+  const data = { nama };
+
+  if (!nama) {
+    galat.push('Nama kosong.');
+  } else if (nama.length > NAMA_MAKS) {
+    galat.push(`Nama terlalu panjang (maksimal ${NAMA_MAKS} karakter).`);
+  } else if (namaTerpakai.has(kunciNama(nama))) {
+    galat.push(`Nama "${nama}" sudah ada. Jika ini anak yang berbeda, beri pembeda pada nama (misalnya inisial orang tua).`);
+  }
+
+  KRITERIA.forEach(k => {
+    const b = BATAS[k];
+    const teks = String(mentah[k] == null ? '' : mentah[k]).trim();
+    if (teks === '') {
+      galat.push(`${b.label} kosong.`);
+      return;
+    }
+    const angka = parseAngka(teks);
+    if (Number.isNaN(angka)) {
+      galat.push(`${b.label} "${teks}" bukan angka yang valid.`);
+    } else if (angka <= 0) {
+      galat.push(`${b.label} tidak boleh nol atau negatif.`);
+    } else if (angka < b.min || angka > b.max) {
+      galat.push(`${b.label} ${angka} ${b.satuan} tidak masuk akal (rentang wajar balita ${b.min}-${b.max} ${b.satuan}).`);
+    } else {
+      data[k] = angka;
+    }
   });
-  localStorage.setItem('siposNokenDataV2', JSON.stringify(dataBalita));
-  this.reset();
-  halamanAktif = 1;
+
+  return { galat, data };
+}
+
+/* ======================= FORM TAMBAH / EDIT ======================= */
+
+const formBalita = document.getElementById('formBalita');
+const kotakGalatForm = document.getElementById('pesanForm');
+
+function tampilGalatForm(daftar) {
+  kotakGalatForm.innerHTML =
+    `<strong>Data belum disimpan:</strong><ul>${daftar.map(g => `<li>${esc(g)}</li>`).join('')}</ul>`;
+  kotakGalatForm.hidden = false;
+}
+
+function bersihkanGalatForm() {
+  kotakGalatForm.hidden = true;
+  kotakGalatForm.innerHTML = '';
+}
+
+function keluarModeEdit() {
+  idSedangDiedit = null;
+  formBalita.reset();
+  bersihkanGalatForm();
+  document.getElementById('panelForm').classList.remove('mode-edit');
+  document.getElementById('judulForm').textContent = 'Tambah Data Penimbangan Balita';
+  document.getElementById('btnSimpan').textContent = '+ Simpan & Perbarui Peringkat';
+  document.getElementById('btnBatalEdit').hidden = true;
+}
+
+function mulaiEdit(id) {
+  const item = dataBalita.find(d => d.id === id);
+  if (!item) return;
+  idSedangDiedit = id;
+  document.getElementById('nama').value = item.nama;
+  KRITERIA.forEach(k => { document.getElementById(k).value = item[k]; });
+  bersihkanGalatForm();
+  document.getElementById('panelForm').classList.add('mode-edit');
+  document.getElementById('judulForm').textContent = `Edit Data Balita: ${item.nama}`;
+  document.getElementById('btnSimpan').textContent = 'Simpan Perubahan';
+  document.getElementById('btnBatalEdit').hidden = false;
+  document.getElementById('panelForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  document.getElementById('nama').focus({ preventScroll: true });
+}
+
+function hapusBalita(id) {
+  const item = dataBalita.find(d => d.id === id);
+  if (!item) return;
+  if (!confirm(`Hapus data "${item.nama}"?\n\nTindakan ini tidak bisa dibatalkan.`)) return;
+  dataBalita = dataBalita.filter(d => d.id !== id);
+  if (idSedangDiedit === id) keluarModeEdit();
+  simpanData();
+  hitungSAW();
+}
+
+formBalita.addEventListener('submit', function(e) {
+  e.preventDefault();
+  const mentah = {
+    nama: document.getElementById('nama').value,
+    bb: document.getElementById('bb').value,
+    tb: document.getElementById('tb').value,
+    lk: document.getElementById('lk').value,
+    ll: document.getElementById('ll').value
+  };
+
+  // Nama sendiri tidak dihitung kembar saat mengedit
+  const namaTerpakai = new Set(
+    dataBalita.filter(d => d.id !== idSedangDiedit).map(d => kunciNama(d.nama))
+  );
+  const { galat, data } = validasiBalita(mentah, namaTerpakai);
+  if (galat.length > 0) {
+    tampilGalatForm(galat);
+    return;
+  }
+
+  const item = idSedangDiedit ? dataBalita.find(d => d.id === idSedangDiedit) : null;
+  if (item) {
+    Object.assign(item, data);
+    idSorot = item.id;
+  } else {
+    idSorot = buatId();
+    dataBalita.push({ id: idSorot, ...data });
+  }
+
+  simpanData();
+  keluarModeEdit();
   hitungSAW();
   document.getElementById('hasil-ranking').scrollIntoView({ behavior: 'smooth' });
 });
 
-// Impor CSV
+document.getElementById('btnBatalEdit').addEventListener('click', keluarModeEdit);
+
+// Tombol Edit / Hapus pada baris tabel (event delegation)
+document.getElementById('tabelHasil').addEventListener('click', function(e) {
+  const tombol = e.target.closest('button[data-aksi]');
+  if (!tombol) return;
+  if (tombol.dataset.aksi === 'edit') mulaiEdit(tombol.dataset.id);
+  if (tombol.dataset.aksi === 'hapus') hapusBalita(tombol.dataset.id);
+});
+
+/* ============================== IMPOR CSV ============================== */
+
+const kotakHasilImpor = document.getElementById('hasilImpor');
+
+function tampilHasilImpor(jenis, judul, daftar, catatan) {
+  let html = `<strong>${esc(judul)}</strong>`;
+  if (daftar && daftar.length > 0) {
+    html += `<ul>${daftar.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+  }
+  if (catatan) html += `<p>${esc(catatan)}</p>`;
+  kotakHasilImpor.className = 'pesan pesan-' + jenis;
+  kotakHasilImpor.innerHTML = html;
+  kotakHasilImpor.hidden = false;
+}
+
+function prosesImpor(hasil) {
+  const kolomWajib = ['nama', 'bb', 'tb', 'lk', 'll'];
+  const kolomFile = (hasil.meta && hasil.meta.fields) || [];
+  const hilang = kolomWajib.filter(k => !kolomFile.includes(k));
+  if (hilang.length > 0) {
+    tampilHasilImpor('galat', 'Impor dibatalkan: kolom wajib tidak ditemukan.', [
+      `Kolom yang belum ada: ${hilang.join(', ')}.`,
+      'Baris pertama file harus berisi: nama,bb,tb,lk,ll'
+    ]);
+    return;
+  }
+
+  const namaTerpakai = new Set(dataBalita.map(d => kunciNama(d.nama)));
+  const ditolak = [];
+  let diterima = 0;
+  let jumlahBarisData = 0;
+
+  hasil.data.forEach((baris, i) => {
+    const kosong = kolomWajib.every(k => String(baris[k] == null ? '' : baris[k]).trim() === '');
+    if (kosong) return; // lewati baris kosong (nomor baris tetap sama dengan di file)
+    jumlahBarisData++;
+
+    const { galat, data } = validasiBalita(baris, namaTerpakai);
+    if (galat.length > 0) {
+      // i + 2: baris 1 adalah header, jadi nomornya sama dengan nomor baris di Excel/Sheets
+      ditolak.push({ nomor: i + 2, nama: normalisasiNama(baris.nama), galat });
+      return;
+    }
+    dataBalita.push({ id: buatId(), ...data });
+    namaTerpakai.add(kunciNama(data.nama));
+    diterima++;
+  });
+
+  if (diterima > 0) {
+    simpanData();
+    halamanAktif = 1;
+    hitungSAW();
+  }
+
+  if (jumlahBarisData === 0) {
+    tampilHasilImpor('galat', 'File tidak berisi baris data.');
+    return;
+  }
+
+  const ringkasan = `Impor selesai: ${diterima} data masuk, ${ditolak.length} baris ditolak (dari ${jumlahBarisData} baris data).`;
+  const jenis = ditolak.length === 0 ? 'sukses' : (diterima === 0 ? 'galat' : 'peringatan');
+  const rincian = ditolak.slice(0, MAKS_TAMPIL_DITOLAK).map(t =>
+    `Baris ${t.nomor}${t.nama ? ` (${t.nama})` : ''}: ${t.galat.join(' ')}`
+  );
+  const catatan = ditolak.length > MAKS_TAMPIL_DITOLAK
+    ? `...dan ${ditolak.length - MAKS_TAMPIL_DITOLAK} baris lain yang juga ditolak. Perbaiki file lalu impor ulang.`
+    : (ditolak.length > 0 ? 'Perbaiki baris di atas pada file CSV lalu impor ulang; baris yang sudah masuk tidak akan terduplikasi.' : '');
+  tampilHasilImpor(jenis, ringkasan, rincian, catatan);
+}
+
 document.getElementById('fileCsv').addEventListener('change', function(e) {
-  const file = e.target.files[0];
+  const input = e.target;
+  const file = input.files[0];
   if (!file) return;
   if (typeof Papa === 'undefined') {
     alert('Library PapaParse belum termuat. Tambahkan file lib/papaparse.min.js atau sambungkan ke internet satu kali.');
-    e.target.value = '';
+    input.value = '';
     return;
   }
   Papa.parse(file, {
     header: true,
-    skipEmptyLines: true,
-    complete: function(results) {
-      let count = 0;
-      results.data.forEach(row => {
-        if (row.nama && row.bb && row.tb && row.lk && row.ll) {
-          dataBalita.push({
-            nama: row.nama.trim(),
-            bb: parseFloat(row.bb),
-            tb: parseFloat(row.tb),
-            lk: parseFloat(row.lk),
-            ll: parseFloat(row.ll)
-          });
-          count++;
-        }
-      });
-      localStorage.setItem('siposNokenDataV2', JSON.stringify(dataBalita));
-      alert(`Berhasil mengimpor ${count} data balita baru!`);
-      halamanAktif = 1;
-      hitungSAW();
+    skipEmptyLines: false, // baris kosong dilewati manual agar nomor baris sama dengan di file
+    transformHeader: h => h.replace(/^﻿/, '').trim().toLowerCase(),
+    complete: function(hasil) {
+      prosesImpor(hasil);
+      input.value = ''; // supaya file yang sama bisa dipilih lagi setelah diperbaiki
+    },
+    error: function() {
+      tampilHasilImpor('galat', 'File CSV tidak dapat dibaca.');
+      input.value = '';
     }
   });
 });
 
-// Unduh CSV
-function unduhCSV() {
-  const header = "nama,bb,tb,lk,ll\n";
-  const rows = dataBalita.map(d => `"${d.nama}",${d.bb},${d.tb},${d.lk},${d.ll}`).join("\n");
-  const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = "dataset_posyandu_riil.csv";
+/* ======================== UNDUH / EKSPOR CSV ======================== */
+
+// Sel CSV: beri tanda kutip bila ada koma, tanda kutip, atau baris baru
+function csvSel(nilai, amanRumus) {
+  let s = String(nilai == null ? '' : nilai);
+  // Cegah teks yang diawali = + - @ dibaca sebagai rumus oleh Excel
+  if (amanRumus && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function buatCSV(baris, amanRumus) {
+  return baris.map(b => b.map(sel => csvSel(sel, amanRumus)).join(',')).join('\r\n');
+}
+
+function unduhTeks(namaFile, isi) {
+  // BOM (﻿) agar Excel membaca UTF-8 dengan benar
+  const blob = new Blob(['﻿' + isi], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = namaFile;
+  document.body.appendChild(link);
   link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function tanggalHariIni() {
+  const t = new Date();
+  const dua = n => String(n).padStart(2, '0');
+  return `${t.getFullYear()}-${dua(t.getMonth() + 1)}-${dua(t.getDate())}`;
+}
+
+// Unduh dataset mentah (bisa diimpor kembali)
+function unduhCSV() {
+  const baris = [['nama', 'bb', 'tb', 'lk', 'll']].concat(
+    dataBalita.map(d => [d.nama, d.bb, d.tb, d.lk, d.ll])
+  );
+  unduhTeks('dataset_posyandu_riil.csv', buatCSV(baris, false));
+}
+
+// Unduh hasil peringkat SAW sesuai bobot & sifat yang sedang dipakai
+function unduhPeringkat() {
+  if (dataBalita.length === 0) {
+    alert('Belum ada data balita untuk diekspor.');
+    return;
+  }
+  const { bobot, sifat } = ambilPengaturan();
+  const hasil = hitungSkorSAW(dataBalita, bobot, sifat);
+
+  const baris = [['Peringkat', 'Nama Balita', 'BB (kg)', 'TB (cm)', 'LK (cm)', 'LL (cm)', 'Skor SAW', 'Status Prioritas']];
+  hasil.forEach(h => {
+    baris.push([h.peringkat, h.nama, h.bb, h.tb, h.lk, h.ll, h.skor, labelStatus(h.peringkat).teks]);
+  });
+
+  // Pengaturan perhitungan disertakan agar hasil bisa dipertanggungjawabkan di musyawarah/laporan
+  baris.push([]);
+  baris.push(['Pengaturan perhitungan']);
+  baris.push(['Kriteria', 'Bobot (%)', 'Sifat']);
+  [['bb', 'Berat Badan (BB)'], ['ll', 'Lingkar Lengan (LL)'], ['tb', 'Tinggi Badan (TB)'], ['lk', 'Lingkar Kepala (LK)']]
+    .forEach(([k, label]) => {
+      baris.push([label, Math.round(bobot[k] * 100), sifat[k] === 'benefit' ? 'Benefit' : 'Cost']);
+    });
+  baris.push(['Jumlah balita', hasil.length]);
+  baris.push(['Tanggal ekspor', tanggalHariIni()]);
+
+  unduhTeks(`peringkat_posyandu_${tanggalHariIni()}.csv`, buatCSV(baris, true));
 }
 
 function resetData() {
-  localStorage.removeItem('siposNokenDataV2');
-  dataBalita = [...dataAwalPosyandu];
+  if (!confirm(`Kembalikan ke ${dataAwalPosyandu.length} data awal?\n\nSemua penambahan, perubahan, dan penghapusan data akan hilang.`)) return;
+  try { localStorage.removeItem(KUNCI_DATA); } catch (e) { /* abaikan */ }
+  dataBalita = dataAwalBaru();
   halamanAktif = 1;
+  keluarModeEdit();
+  kotakHasilImpor.hidden = true;
   hitungSAW();
 }
+
+/* ========================= PENGATURAN BOBOT ========================= */
 
 // Pengaturan Bobot Real-Time
 function cekBobot() {
@@ -150,6 +461,24 @@ function ambilSifat() {
   };
 }
 
+// Bobot (pecahan) dan sifat yang dipakai untuk perhitungan.
+// Jika total slider tidak 100%, dipakai pengaturan valid terakhir agar tabel tetap konsisten.
+function ambilPengaturan() {
+  const w = {
+    bb: parseInt(document.getElementById('w_bb').value),
+    ll: parseInt(document.getElementById('w_ll').value),
+    tb: parseInt(document.getElementById('w_tb').value),
+    lk: parseInt(document.getElementById('w_lk').value)
+  };
+  if (w.bb + w.ll + w.tb + w.lk === 100) {
+    pengaturanTerakhir = {
+      bobot: { bb: w.bb / 100, ll: w.ll / 100, tb: w.tb / 100, lk: w.lk / 100 },
+      sifat: ambilSifat()
+    };
+  }
+  return pengaturanTerakhir;
+}
+
 function resetSifat() {
   ['bb', 'll', 'tb', 'lk'].forEach(k => { document.getElementById('s_' + k).value = 'cost'; });
   halamanAktif = 1;
@@ -184,26 +513,36 @@ function hitungSkorSAW(data, bobot, sifat) {
   return hasil;
 }
 
+// Label status berdasarkan peringkat. Skor SAW bersifat relatif (membandingkan antar balita),
+// jadi "Prioritas Rendah" berarti urutannya di bawah, bukan berarti anak pasti bergizi baik.
+function labelStatus(peringkat) {
+  if (peringkat <= 3) return { teks: 'Prioritas Utama (PMT)', kelas: 'status-tinggi' };
+  if (peringkat <= 8) return { teks: 'Perlu Pantauan', kelas: 'status-sedang' };
+  return { teks: 'Prioritas Rendah', kelas: 'status-rendah' };
+}
+
+/* ========================= TABEL & GRAFIK ========================= */
+
 // Mesin Perhitungan SAW (sifat Cost/Benefit dapat diatur) + DataTables Pagination
 function hitungSAW() {
-  const wBB = parseInt(document.getElementById('w_bb').value) / 100;
-  const wLL = parseInt(document.getElementById('w_ll').value) / 100;
-  const wTB = parseInt(document.getElementById('w_tb').value) / 100;
-  const wLK = parseInt(document.getElementById('w_lk').value) / 100;
-
-  if (Math.round((wBB + wLL + wTB + wLK) * 100) !== 100) return;
-
-  const hasil = hitungSkorSAW(dataBalita, { bb: wBB, ll: wLL, tb: wTB, lk: wLK }, ambilSifat());
+  const { bobot, sifat } = ambilPengaturan();
+  const hasil = hitungSkorSAW(dataBalita, bobot, sifat);
 
   // Update Statistik Hero
   document.getElementById('statTotalBalita').textContent = hasil.length;
-  if (hasil.length > 0) {
-    document.getElementById('statPrioritas1').textContent = hasil[0].nama;
+  document.getElementById('statPrioritas1').textContent = hasil.length > 0 ? hasil[0].nama : '-';
+
+  const perHalaman = parseInt(document.getElementById('jumlahBaris').value);
+
+  // Setelah tambah/edit: kosongkan pencarian dan pindah ke halaman yang memuat baris tersebut
+  if (idSorot) {
+    document.getElementById('cariNama').value = '';
+    const posisi = hasil.findIndex(h => h.id === idSorot);
+    if (posisi >= 0) halamanAktif = Math.floor(posisi / perHalaman) + 1;
   }
 
   // Filter Pencarian & Pagination
   const query = document.getElementById('cariNama').value.toLowerCase();
-  const perHalaman = parseInt(document.getElementById('jumlahBaris').value);
   const filtered = hasil.filter(item => item.nama.toLowerCase().includes(query));
 
   const totalData = filtered.length;
@@ -215,27 +554,36 @@ function hitungSAW() {
   const dataTampil = filtered.slice(mulai, akhir);
 
   const tbody = document.getElementById('tabelHasil');
-  tbody.innerHTML = dataTampil.map(item => {
-    let status = `<span class="status-pill status-normal">Normal / Stabil</span>`;
-    if (item.peringkat <= 3) {
-      status = `<span class="status-pill status-tinggi">Prioritas Utama (PMT)</span>`;
-    } else if (item.peringkat <= 8) {
-      status = `<span class="status-pill status-sedang">Perlu Pantauan</span>`;
-    }
-
-    return `
-      <tr>
+  if (dataTampil.length === 0) {
+    const pesan = hasil.length === 0
+      ? 'Belum ada data balita. Tambahkan lewat formulir atau impor file CSV.'
+      : 'Tidak ada balita yang cocok dengan pencarian.';
+    tbody.innerHTML = `<tr><td colspan="9" class="baris-kosong">${pesan}</td></tr>`;
+  } else {
+    tbody.innerHTML = dataTampil.map(item => {
+      const status = labelStatus(item.peringkat);
+      const nama = esc(item.nama);
+      return `
+      <tr${item.id === idSorot ? ' class="baris-sorot"' : ''}>
         <td><strong>#${item.peringkat}</strong></td>
-        <td><strong>${item.nama}</strong></td>
+        <td><strong>${nama}</strong></td>
         <td>${item.bb}</td>
         <td>${item.tb}</td>
         <td>${item.lk}</td>
         <td>${item.ll}</td>
         <td><strong>${item.skor}</strong></td>
-        <td>${status}</td>
+        <td><span class="status-pill ${status.kelas}">${status.teks}</span></td>
+        <td class="kolom-aksi">
+          <div class="aksi-grup">
+            <button type="button" class="aksi-btn" data-aksi="edit" data-id="${esc(item.id)}" aria-label="Edit data ${nama}">Edit</button>
+            <button type="button" class="aksi-btn aksi-hapus" data-aksi="hapus" data-id="${esc(item.id)}" aria-label="Hapus data ${nama}">Hapus</button>
+          </div>
+        </td>
       </tr>
     `;
-  }).join('');
+    }).join('');
+  }
+  idSorot = null;
 
   document.getElementById('infoEntri').textContent = totalData === 0
     ? 'Showing 0 to 0 of 0 entries'
@@ -249,19 +597,26 @@ function hitungSAW() {
   }
   pagContainer.innerHTML = pagHtml;
 
-  // Grafik Batang Top 10 (dilewati bila Chart.js belum termuat)
+  // Grafik Batang Top 10 (dilewati bila Chart.js belum termuat atau data kosong)
   const pesanGrafik = document.getElementById('pesanGrafik');
+  const kanvas = document.getElementById('grafikRanking');
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
   if (typeof Chart === 'undefined') {
-    if (pesanGrafik) pesanGrafik.hidden = false;
-    document.getElementById('grafikRanking').style.display = 'none';
+    pesanGrafik.textContent = 'Grafik belum dapat ditampilkan karena library Chart.js belum termuat (butuh file lib/chart.umd.js atau koneksi internet). Tabel peringkat tetap berfungsi.';
+    pesanGrafik.hidden = false;
+    kanvas.style.display = 'none';
     return;
   }
-  if (pesanGrafik) pesanGrafik.hidden = true;
-  document.getElementById('grafikRanking').style.display = '';
+  if (hasil.length === 0) {
+    pesanGrafik.textContent = 'Belum ada data untuk ditampilkan pada grafik.';
+    pesanGrafik.hidden = false;
+    kanvas.style.display = 'none';
+    return;
+  }
+  pesanGrafik.hidden = true;
+  kanvas.style.display = '';
   const top10 = hasil.slice(0, 10);
-  const ctx = document.getElementById('grafikRanking').getContext('2d');
-  if (chartInstance) chartInstance.destroy();
-  chartInstance = new Chart(ctx, {
+  chartInstance = new Chart(kanvas.getContext('2d'), {
     type: 'bar',
     data: {
       labels: top10.map(h => `#${h.peringkat} ${h.nama}`),

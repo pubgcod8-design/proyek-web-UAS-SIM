@@ -2,6 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
+  <script>try { if (sessionStorage.getItem('siposNokenSesi') !== '1') document.documentElement.classList.add('terkunci'); } catch (e) { document.documentElement.classList.add('terkunci'); }</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SIPOS-NOKEN — Sistem Informasi & DSS Posyandu Digital</title>
   <link rel="stylesheet" href="style.css">
@@ -12,6 +13,28 @@
   <script>window.Papa || document.write('<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"><\/script>');</script>
 </head>
 <body>
+
+  <!-- LAYAR LOGIN: tampil sebelum beranda -->
+  <div id="layarLogin" class="layar-login">
+    <form id="formLogin" class="kartu-login" novalidate>
+      <div class="brand-icon login-ikon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+      </div>
+      <h1 class="login-judul">SIPOS<span class="accent">-NOKEN</span></h1>
+      <p class="muted-text">Masuk untuk membuka sistem DSS Posyandu.</p>
+      <div class="input-group">
+        <label for="loginUser">Nama pengguna</label>
+        <input type="text" id="loginUser" autocomplete="username" autocapitalize="none" spellcheck="false">
+      </div>
+      <div class="input-group">
+        <label for="loginPass">Kata sandi</label>
+        <input type="password" id="loginPass" autocomplete="current-password">
+      </div>
+      <label class="login-lihat"><input type="checkbox" id="loginLihat"> Tampilkan kata sandi</label>
+      <div id="pesanLogin" class="pesan pesan-galat" role="alert" hidden></div>
+      <button type="submit" class="btn-primary w-full">Masuk</button>
+    </form>
+  </div>
 
   <!-- NAVBAR STICKY ATAS -->
   <header class="navbar">
@@ -39,6 +62,7 @@
       </nav>
 
       <a href="#hasil-ranking" class="btn-nav">Lihat Prioritas</a>
+      <button type="button" class="btn-keluar" onclick="keluar()">Keluar</button>
     </div>
     <div class="noken-ribbon"></div>
   </header>
@@ -195,31 +219,34 @@
 
       <div class="data-grid">
         <!-- Form Input -->
-        <div class="panel-card">
-          <h3>Tambah Data Penimbangan Balita</h3>
-          <form id="formBalita" class="form-layout">
+        <div class="panel-card" id="panelForm">
+          <h3 id="judulForm">Tambah Data Penimbangan Balita</h3>
+          <form id="formBalita" class="form-layout" novalidate>
             <div class="input-group full">
               <label for="nama">Nama Lengkap Balita</label>
-              <input type="text" id="nama" placeholder="Contoh: Yohanes Gebze" required>
+              <input type="text" id="nama" placeholder="Contoh: Yohanes Gebze" maxlength="60" autocomplete="off">
             </div>
             <div class="input-group">
               <label for="bb">Berat Badan (kg)</label>
-              <input type="number" step="0.1" id="bb" placeholder="Contoh: 7.4" required>
+              <input type="text" inputmode="decimal" id="bb" placeholder="Contoh: 7.4" autocomplete="off">
             </div>
             <div class="input-group">
               <label for="ll">Lingkar Lengan / LL (cm)</label>
-              <input type="number" step="0.1" id="ll" placeholder="Contoh: 13.5" required>
+              <input type="text" inputmode="decimal" id="ll" placeholder="Contoh: 13.5" autocomplete="off">
             </div>
             <div class="input-group">
               <label for="tb">Tinggi Badan / TB (cm)</label>
-              <input type="number" step="0.1" id="tb" placeholder="Contoh: 68.5" required>
+              <input type="text" inputmode="decimal" id="tb" placeholder="Contoh: 68.5" autocomplete="off">
             </div>
             <div class="input-group">
               <label for="lk">Lingkar Kepala / LK (cm)</label>
-              <input type="number" step="0.1" id="lk" placeholder="Contoh: 43.0" required>
+              <input type="text" inputmode="decimal" id="lk" placeholder="Contoh: 43.0" autocomplete="off">
             </div>
-            <div class="input-group full">
-              <button type="submit" class="btn-primary w-full">+ Simpan & Perbarui Peringkat</button>
+            <p class="muted-text full-row">Rentang wajar balita: BB 1-30 kg, TB 30-130 cm, LK 25-60 cm, LL 5-30 cm. Nama tidak boleh kembar. Angka desimal boleh memakai titik atau koma.</p>
+            <div id="pesanForm" class="pesan pesan-galat full-row" role="alert" hidden></div>
+            <div class="input-group full btn-row">
+              <button type="submit" id="btnSimpan" class="btn-primary">+ Simpan & Perbarui Peringkat</button>
+              <button type="button" id="btnBatalEdit" class="btn-secondary" hidden>Batal Edit</button>
             </div>
           </form>
         </div>
@@ -228,8 +255,9 @@
         <div class="side-stack">
           <div class="panel-card">
             <h3>Impor / Ekspor Dataset CSV</h3>
-            <p class="muted-text">Gunakan file <code>data_posyandu.csv</code> dengan kolom <code>nama,bb,tb,lk,ll</code> untuk mengimpor data secara massal.</p>
+            <p class="muted-text">Gunakan file <code>data_posyandu.csv</code> dengan kolom <code>nama,bb,tb,lk,ll</code> untuk mengimpor data secara massal. Baris dengan angka kosong, nol, tidak masuk akal, atau nama yang sudah ada akan ditolak dan ditampilkan di bawah.</p>
             <input type="file" id="fileCsv" accept=".csv" class="file-box">
+            <div id="hasilImpor" class="pesan" role="status" aria-live="polite" hidden></div>
             <div class="btn-row">
               <button type="button" class="btn-secondary" onclick="unduhCSV()">Unduh Dataset CSV</button>
               <button type="button" class="btn-ghost" onclick="resetData()">Reset 20 Data Awal</button>
@@ -344,6 +372,8 @@
             entries</label>
           </div>
 
+          <button type="button" class="btn-secondary" onclick="unduhPeringkat()" title="Mengunduh seluruh peringkat sesuai bobot dan sifat yang sedang dipakai">Ekspor Peringkat (CSV)</button>
+
           <div class="search-control">
             <label>Search: 
               <input type="text" id="cariNama" placeholder="Ketik nama balita..." oninput="gantiHalaman(1)">
@@ -363,6 +393,7 @@
                 <th>L. Lengan (cm)</th>
                 <th>Skor SAW</th>
                 <th>Status Prioritas</th>
+                <th class="kolom-aksi">Aksi</th>
               </tr>
             </thead>
             <tbody id="tabelHasil"></tbody>
@@ -401,6 +432,21 @@
           <summary>Bagaimana jika saat musyawarah kader ingin mengubah bobot penilaian?</summary>
           <p>Buka bagian <strong>Pengaturan Bobot Kriteria</strong>, geser persentase tiap parameter hingga totalnya tepat 100%, lalu tekan tombol <strong>Terapkan Bobot</strong>. Tabel peringkat dan grafik akan langsung menghitung ulang posisi secara otomatis.</p>
         </details>
+
+        <details class="faq-item">
+          <summary>Bagaimana jika ada data yang salah ketik atau salah masuk?</summary>
+          <p>Pada tabel hasil peringkat, tekan <strong>Edit</strong> di baris balita yang bersangkutan. Datanya akan dimuat ke formulir, perbaiki angkanya, lalu tekan <strong>Simpan Perubahan</strong>. Tekan <strong>Hapus</strong> untuk membuang satu balita tanpa mengganggu data lainnya. Sistem menolak angka kosong, nol, atau tidak masuk akal (misalnya BB 200 kg) serta nama yang sudah ada.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Apa arti status "Prioritas Rendah"?</summary>
+          <p>Skor SAW membandingkan balita satu dengan yang lain. Status "Prioritas Rendah" berarti balita tersebut berada di urutan bawah pada kelompok yang sedang dihitung, bukan jaminan bahwa gizinya baik. Penilaian status gizi yang sebenarnya tetap perlu dilakukan kader atau tenaga kesehatan.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Bagaimana membawa hasil peringkat ke musyawarah atau laporan?</summary>
+          <p>Tekan <strong>Ekspor Peringkat (CSV)</strong> di atas tabel hasil. File berisi peringkat, ukuran, skor, dan status seluruh balita, disertai bobot dan sifat kriteria yang dipakai. File dapat dibuka di Excel atau Google Sheets.</p>
+        </details>
       </div>
     </div>
   </section>
@@ -435,6 +481,7 @@
     </div>
   </footer>
 
+  <script src="auth.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
