@@ -12,14 +12,16 @@ Proyek Lapangan Kelompok, mata kuliah Sistem Informasi Manajemen (SIM), **Tema D
 ## Fitur
 1. **Beranda & Profil**: ringkasan sistem dan profil lokasi survei
 2. **Input / Impor Data**: form tambah balita dan impor CSV (PapaParse), ekspor CSV
-3. **Pengaturan Bobot**: slider bobot 4 kriteria (total harus 100%) dan skenario cepat untuk simulasi What-If saat musyawarah
+3. **Pengaturan Bobot & Sifat**: slider bobot 4 kriteria (total harus 100%), pilihan sifat **Cost/Benefit** per kriteria, dan skenario cepat untuk simulasi What-If saat musyawarah
 4. **Hasil Peringkat**: tabel peringkat SAW dengan pencarian dan paginasi, grafik batang Top 10
 
 ## Metode
-Simple Additive Weighting (SAW). Semua kriteria bersifat **Cost** (semakin kecil ukuran balita,
-semakin tinggi prioritas):
+Simple Additive Weighting (SAW). Secara default semua kriteria bersifat **Cost** (semakin kecil ukuran balita,
+semakin tinggi prioritas). Sifat tiap kriteria dapat diubah di halaman Pengaturan Bobot:
 
-`r = nilai minimum / nilai balita`, lalu `skor = Σ (bobot × r)`
+- Cost: `r = nilai minimum / nilai balita`
+- Benefit: `r = nilai balita / nilai maksimum`
+- Skor akhir: `skor = Σ (bobot × r)`
 
 | Kriteria | Bobot default |
 |---|---|
@@ -29,8 +31,16 @@ semakin tinggi prioritas):
 | C4 Lingkar Kepala (LK) | 15% |
 
 ## Menjalankan
-Tidak perlu instalasi. Buka `index.html` di browser (membutuhkan internet untuk memuat Chart.js,
-PapaParse, dan Google Fonts dari CDN). Data tersimpan di LocalStorage browser.
+Tidak perlu instalasi. Buka `index.html` di browser. Data tersimpan di LocalStorage browser.
+
+### Mode offline (offline-first)
+- Library Chart.js dan PapaParse dimuat dari folder `lib/` (lihat `lib/README.md`). Jika file lokal belum ada,
+  aplikasi memakai CDN sebagai cadangan.
+- Font memakai font bawaan sistem, jadi tidak butuh internet.
+- Service Worker (`sw.js`) menyimpan semua file ke cache browser. Setelah web dibuka sekali dengan internet
+  (di GitHub Pages atau localhost), web dapat dibuka lagi tanpa internet. Service Worker tidak aktif jika
+  `index.html` dibuka langsung lewat `file://`.
+- Setiap memperbarui file proyek, naikkan nomor versi `CACHE` di `sw.js` (misalnya `sipos-noken-v2`).
 
 Untuk server lokal (opsional):
 ```bash
@@ -51,6 +61,8 @@ File contoh: `data_posyandu.csv` (20 data riil).
 index.html          halaman utama
 style.css           gaya tampilan
 script.js           logika SAW, input/impor data, grafik
+sw.js               Service Worker (cache offline)
+lib/                chart.umd.js dan papaparse.min.js (lihat lib/README.md)
 data_posyandu.csv   dataset riil 20 balita
 aset/               foto dokumentasi survei
 ```

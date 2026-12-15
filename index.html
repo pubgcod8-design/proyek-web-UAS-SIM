@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SIPOS-NOKEN — Sistem Informasi & DSS Posyandu Digital</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <!-- Library dimuat dari folder lib/ (offline-first). Jika file lokal belum ada, dipakai CDN sebagai cadangan. -->
+  <script src="lib/chart.umd.js"></script>
+  <script>window.Chart || document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js"><\/script>');</script>
+  <script src="lib/papaparse.min.js"></script>
+  <script>window.Papa || document.write('<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"><\/script>');</script>
 </head>
 <body>
 
@@ -71,7 +71,7 @@
           <div class="stat-divider"></div>
           <div class="stat-item">
             <strong>4 Kriteria</strong>
-            <span>Antropometri (Cost)</span>
+            <span>Antropometri (Sifat Dapat Diatur)</span>
           </div>
         </div>
       </div>
@@ -133,7 +133,7 @@
       <div class="section-head">
         <span class="section-tag">Parameter Antropometri</span>
         <h2>4 Kriteria Pemetaan Kerentanan Gizi</h2>
-        <p>Seluruh kriteria bersifat <strong>Cost</strong>: semakin kecil ukuran fisik balita, semakin tinggi tingkat kerentanan dan prioritas intervensinya.</p>
+        <p>Secara default seluruh kriteria bersifat <strong>Cost</strong>: semakin kecil ukuran fisik balita, semakin tinggi tingkat kerentanan dan prioritas intervensinya. Sifat tiap kriteria (Cost atau Benefit) dapat diubah di bagian <a href="#bobot-dss">Pengaturan Bobot</a>.</p>
       </div>
 
       <div class="cards-4">
@@ -266,10 +266,15 @@
           <button type="button" class="chip-btn" onclick="setBobot(25, 25, 25, 25)">Bobot Seimbang (25% Semua)</button>
         </div>
 
+        <div class="sifat-info">
+          <p><strong>Sifat kriteria:</strong> <em>Cost</em> berarti semakin kecil nilainya semakin diprioritaskan (rumus <code>nilai minimum / nilai balita</code>). <em>Benefit</em> berarti semakin besar nilainya semakin diprioritaskan (rumus <code>nilai balita / nilai maksimum</code>). Default seluruh kriteria adalah Cost.</p>
+          <button type="button" class="chip-btn" onclick="resetSifat()">Kembalikan Sifat Default (Cost)</button>
+        </div>
+
         <div class="sliders-grid">
           <div class="slider-card">
             <div class="slider-label">
-              <span>C1. Berat Badan (BB) — <em>Cost</em></span>
+              <span>C1. Berat Badan (BB) — <select id="s_bb" class="sifat-select" onchange="cekBobot()" aria-label="Sifat kriteria BB"><option value="cost" selected>Cost</option><option value="benefit">Benefit</option></select></span>
               <strong id="val_bb">35%</strong>
             </div>
             <input type="range" id="w_bb" min="5" max="70" step="5" value="35" oninput="cekBobot()">
@@ -277,7 +282,7 @@
 
           <div class="slider-card">
             <div class="slider-label">
-              <span>C2. Lingkar Lengan (LL) — <em>Cost</em></span>
+              <span>C2. Lingkar Lengan (LL) — <select id="s_ll" class="sifat-select" onchange="cekBobot()" aria-label="Sifat kriteria LL"><option value="cost" selected>Cost</option><option value="benefit">Benefit</option></select></span>
               <strong id="val_ll">30%</strong>
             </div>
             <input type="range" id="w_ll" min="5" max="70" step="5" value="30" oninput="cekBobot()">
@@ -285,7 +290,7 @@
 
           <div class="slider-card">
             <div class="slider-label">
-              <span>C3. Tinggi Badan (TB) — <em>Cost</em></span>
+              <span>C3. Tinggi Badan (TB) — <select id="s_tb" class="sifat-select" onchange="cekBobot()" aria-label="Sifat kriteria TB"><option value="cost" selected>Cost</option><option value="benefit">Benefit</option></select></span>
               <strong id="val_tb">20%</strong>
             </div>
             <input type="range" id="w_tb" min="5" max="70" step="5" value="20" oninput="cekBobot()">
@@ -293,7 +298,7 @@
 
           <div class="slider-card">
             <div class="slider-label">
-              <span>C4. Lingkar Kepala (LK) — <em>Cost</em></span>
+              <span>C4. Lingkar Kepala (LK) — <select id="s_lk" class="sifat-select" onchange="cekBobot()" aria-label="Sifat kriteria LK"><option value="cost" selected>Cost</option><option value="benefit">Benefit</option></select></span>
               <strong id="val_lk">15%</strong>
             </div>
             <input type="range" id="w_lk" min="5" max="70" step="5" value="15" oninput="cekBobot()">
@@ -323,6 +328,7 @@
           <button type="button" class="btn-secondary" onclick="window.print()">Cetak Laporan PDF</button>
         </div>
         <canvas id="grafikRanking" height="100"></canvas>
+        <p id="pesanGrafik" class="muted-text" hidden>Grafik belum dapat ditampilkan karena library Chart.js belum termuat (butuh file lib/chart.umd.js atau koneksi internet). Tabel peringkat tetap berfungsi.</p>
       </div>
 
       <!-- Tabel Interaktif ala SIPOS -->
@@ -387,8 +393,8 @@
         </details>
 
         <details class="faq-item">
-          <summary>Mengapa semua kriteria (BB, TB, LK, LL) dikategorikan sebagai Cost?</summary>
-          <p>Dalam pemetaan kerentanan gizi, anak dengan ukuran berat badan, tinggi badan, lingkar kepala, atau lingkar lengan paling kecil justru memiliki risiko paling tinggi. Dengan sifat <em>Cost</em> (<code>Nilai Minimum / Nilai Anak</code>), anak dengan ukuran terkecil memperoleh skor normalisasi tertinggi sehingga menempati Peringkat 1.</p>
+          <summary>Mengapa semua kriteria (BB, TB, LK, LL) secara default dikategorikan sebagai Cost?</summary>
+          <p>Dalam pemetaan kerentanan gizi, anak dengan ukuran berat badan, tinggi badan, lingkar kepala, atau lingkar lengan paling kecil justru memiliki risiko paling tinggi. Dengan sifat <em>Cost</em> (<code>Nilai Minimum / Nilai Anak</code>), anak dengan ukuran terkecil memperoleh skor normalisasi tertinggi sehingga menempati Peringkat 1. Jika kader ingin menilai sebaliknya, sifat tiap kriteria dapat diubah menjadi Benefit (<code>Nilai Balita / Nilai Maksimum</code>) di Pengaturan Bobot.</p>
         </details>
 
         <details class="faq-item">

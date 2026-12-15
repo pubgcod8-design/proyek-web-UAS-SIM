@@ -47,6 +47,11 @@ document.getElementById('formBalita').addEventListener('submit', function(e) {
 document.getElementById('fileCsv').addEventListener('change', function(e) {
   const file = e.target.files[0];
   if (!file) return;
+  if (typeof Papa === 'undefined') {
+    alert('Library PapaParse belum termuat. Tambahkan file lib/papaparse.min.js atau sambungkan ke internet satu kali.');
+    e.target.value = '';
+    return;
+  }
   Papa.parse(file, {
     header: true,
     skipEmptyLines: true,
@@ -135,7 +140,51 @@ function gantiHalaman(hal) {
   hitungSAW();
 }
 
-// Mesin Perhitungan SAW (Semua Cost) + DataTables Pagination
+// Ambil sifat kriteria (cost / benefit) dari pilihan di halaman bobot
+function ambilSifat() {
+  return {
+    bb: document.getElementById('s_bb').value,
+    ll: document.getElementById('s_ll').value,
+    tb: document.getElementById('s_tb').value,
+    lk: document.getElementById('s_lk').value
+  };
+}
+
+function resetSifat() {
+  ['bb', 'll', 'tb', 'lk'].forEach(k => { document.getElementById('s_' + k).value = 'cost'; });
+  halamanAktif = 1;
+  hitungSAW();
+}
+
+// Inti perhitungan SAW. Cost: min/nilai. Benefit: nilai/max.
+function hitungSkorSAW(data, bobot, sifat) {
+  const kriteria = ['bb', 'tb', 'lk', 'll'];
+  const ekstrem = {};
+  kriteria.forEach(k => {
+    const nilai = data.map(d => d[k]).filter(v => v > 0); // abaikan nilai kosong/nol
+    ekstrem[k] = nilai.length === 0 ? 0 : (sifat[k] === 'benefit' ? Math.max(...nilai) : Math.min(...nilai));
+  });
+
+  const hasil = data.map(d => {
+    let skor = 0;
+    kriteria.forEach(k => {
+      let r = 0;
+      if (sifat[k] === 'benefit') {
+        r = ekstrem[k] > 0 ? d[k] / ekstrem[k] : 0;
+      } else {
+        r = d[k] > 0 ? ekstrem[k] / d[k] : 0;
+      }
+      skor += r * bobot[k];
+    });
+    return { ...d, skorAngka: skor, skor: skor.toFixed(4) };
+  });
+
+  hasil.sort((a, b) => b.skorAngka - a.skorAngka);
+  hasil.forEach((item, i) => { item.peringkat = i + 1; });
+  return hasil;
+}
+
+// Mesin Perhitungan SAW (sifat Cost/Benefit dapat diatur) + DataTables Pagination
 function hitungSAW() {
   const wBB = parseInt(document.getElementById('w_bb').value) / 100;
   const wLL = parseInt(document.getElementById('w_ll').value) / 100;
@@ -144,22 +193,7 @@ function hitungSAW() {
 
   if (Math.round((wBB + wLL + wTB + wLK) * 100) !== 100) return;
 
-  const minBB = Math.min(...dataBalita.map(d => d.bb));
-  const minTB = Math.min(...dataBalita.map(d => d.tb));
-  const minLK = Math.min(...dataBalita.map(d => d.lk));
-  const minLL = Math.min(...dataBalita.map(d => d.ll));
-
-  const hasil = dataBalita.map(d => {
-    const rBB = minBB / d.bb;
-    const rTB = minTB / d.tb;
-    const rLK = minLK / d.lk;
-    const rLL = minLL / d.ll;
-    const skor = (rBB * wBB) + (rTB * wTB) + (rLK * wLK) + (rLL * wLL);
-    return { ...d, skor: skor.toFixed(4) };
-  });
-
-  hasil.sort((a, b) => b.skor - a.skor);
-  hasil.forEach((item, i) => { item.peringkat = i + 1; });
+  const hasil = hitungSkorSAW(dataBalita, { bb: wBB, ll: wLL, tb: wTB, lk: wLK }, ambilSifat());
 
   // Update Statistik Hero
   document.getElementById('statTotalBalita').textContent = hasil.length;
@@ -215,7 +249,15 @@ function hitungSAW() {
   }
   pagContainer.innerHTML = pagHtml;
 
-  // Grafik Batang Top 10
+  // Grafik Batang Top 10 (dilewati bila Chart.js belum termuat)
+  const pesanGrafik = document.getElementById('pesanGrafik');
+  if (typeof Chart === 'undefined') {
+    if (pesanGrafik) pesanGrafik.hidden = false;
+    document.getElementById('grafikRanking').style.display = 'none';
+    return;
+  }
+  if (pesanGrafik) pesanGrafik.hidden = true;
+  document.getElementById('grafikRanking').style.display = '';
   const top10 = hasil.slice(0, 10);
   const ctx = document.getElementById('grafikRanking').getContext('2d');
   if (chartInstance) chartInstance.destroy();
@@ -238,3 +280,11 @@ function hitungSAW() {
 }
 
 hitungSAW();
+
+// Offline-first: simpan semua file ke cache browser lewat Service Worker
+// (hanya aktif di https atau localhost, tidak di file://)
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
