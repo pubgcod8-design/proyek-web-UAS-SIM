@@ -56,7 +56,7 @@ aset/               foto dokumentasi survei
 ```
 
 ## Deployment
-URL hosting: _(isi setelah di-deploy, misalnya GitHub Pages)_
+URL hosting:https://pubgcod8-design.github.io/proyek-web-UAS-SIM/
 
 ## Keterbatasan
 - Penilaian memakai ukuran fisik saja, tanpa usia dan jenis kelamin, sehingga bersifat pendekatan awal
