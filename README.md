@@ -14,7 +14,15 @@ Proyek Lapangan Kelompok, mata kuliah Sistem Informasi Manajemen (SIM), **Tema D
 2. **Input / Impor Data**: form tambah balita, impor CSV (PapaParse), unduh dataset CSV, dengan validasi input
 3. **Edit & Hapus per balita**: tombol Edit dan Hapus di setiap baris tabel hasil, jadi salah ketik satu angka tidak perlu mereset seluruh data
 4. **Pengaturan Bobot & Sifat**: slider bobot 4 kriteria (total harus 100%), pilihan sifat **Cost/Benefit** per kriteria, dan skenario cepat untuk simulasi What-If saat musyawarah
-5. **Hasil Peringkat**: tabel peringkat SAW dengan pencarian dan paginasi, grafik batang Top 10, dan **Ekspor Peringkat (CSV)** untuk dibawa ke musyawarah atau laporan
+5. **Bandingkan Skenario**: pilih dua skenario bobot/sifat (A dan B), lihat peringkat dan skor berdampingan beserta berapa tingkat balita naik atau turun
+6. **Hasil Peringkat**: tabel peringkat SAW dengan pencarian, filter status, sortir kolom (klik header), paginasi, grafik batang Top 10, dan **Ekspor Peringkat (CSV)** untuk dibawa ke musyawarah atau laporan
+7. **Rincian Skor**: tombol Rincian per balita menampilkan nilai, normalisasi, bobot, dan kontribusi tiap kriteria
+8. **Cadangan Data (JSON)**: cadangkan dan pulihkan data beserta bobot dan sifat kriteria
+
+## Cadangan data
+Data hanya tersimpan di LocalStorage browser. Tombol **Cadangkan (JSON)** mengunduh data balita, bobot, dan sifat
+kriteria. **Pulihkan dari Cadangan** membaca file tersebut: seluruh isi divalidasi lebih dulu dengan aturan yang sama
+seperti impor CSV, dan jika ada yang tidak valid pemulihan dibatalkan tanpa mengubah data saat ini.
 
 ## Login
 Halaman login tampil sebelum beranda. Akun bawaan: **kader** / **posyandu2026** (ganti sebelum demo).

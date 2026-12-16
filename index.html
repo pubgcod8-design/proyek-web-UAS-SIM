@@ -57,6 +57,7 @@
         <a href="#kriteria">Kriteria</a>
         <a href="#kelola-data">Input & Data</a>
         <a href="#bobot-dss">Bobot SAW</a>
+        <a href="#bandingkan">Bandingkan</a>
         <a href="#hasil-ranking">Hasil Ranking</a>
         <a href="#faq">FAQ</a>
       </nav>
@@ -262,6 +263,14 @@
               <button type="button" class="btn-secondary" onclick="unduhCSV()">Unduh Dataset CSV</button>
               <button type="button" class="btn-ghost" onclick="resetData()">Reset 20 Data Awal</button>
             </div>
+            <div class="cadangan-box">
+              <h4>Cadangan Data (JSON)</h4>
+              <p class="muted-text">Data tersimpan hanya di browser ini. Simpan cadangan agar aman dan bisa dipindah ke perangkat lain. Cadangan memuat data balita beserta bobot dan sifat kriteria.</p>
+              <div class="btn-row">
+                <button type="button" class="btn-secondary" onclick="unduhCadangan()">Cadangkan (JSON)</button>
+                <label class="btn-secondary label-file">Pulihkan dari Cadangan<input type="file" id="fileCadangan" accept=".json,application/json" hidden></label>
+              </div>
+            </div>
           </div>
 
           <div class="panel-card noken-box">
@@ -340,6 +349,39 @@
     </div>
   </section>
 
+  <!-- SECTION 4B: BANDINGKAN DUA SKENARIO -->
+  <section id="bandingkan" class="section-block bg-soft">
+    <div class="container">
+      <div class="section-head">
+        <span class="section-tag">Analisis What-If</span>
+        <h2>Bandingkan Dua Skenario Bobot</h2>
+        <p>Pilih dua skenario untuk melihat balita mana yang naik atau turun peringkat. Berguna saat musyawarah untuk menunjukkan bahwa pilihan bobot memengaruhi keputusan.</p>
+      </div>
+      <div class="panel-card">
+        <div class="banding-kontrol">
+          <div class="input-group">
+            <label for="skenarioA">Skenario A</label>
+            <select id="skenarioA"></select>
+          </div>
+          <div class="input-group">
+            <label for="skenarioB">Skenario B</label>
+            <select id="skenarioB"></select>
+          </div>
+        </div>
+        <div id="ringkasBanding" class="pesan" role="status" aria-live="polite" hidden></div>
+        <div class="table-wrap banding-scroll">
+          <table>
+            <thead>
+              <tr><th>Nama Balita</th><th>Peringkat A</th><th>Skor A</th><th>Peringkat B</th><th>Skor B</th><th>Perubahan di B</th></tr>
+            </thead>
+            <tbody id="tabelBanding"></tbody>
+          </table>
+        </div>
+        <p class="muted-text" style="margin:0.8rem 0 0">Urutan tabel mengikuti Skenario A. "Naik" berarti balita lebih diprioritaskan pada Skenario B.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- SECTION 5: HASIL PERANKINGAN & GRAFIK (GAYA DATATABLES SIPOS) -->
   <section id="hasil-ranking" class="section-block bg-soft">
     <div class="container">
@@ -372,6 +414,17 @@
             entries</label>
           </div>
 
+          <div class="entries-control">
+            <label>Status:
+              <select id="filterStatus">
+                <option value="">Semua</option>
+                <option value="utama">Prioritas Utama (PMT)</option>
+                <option value="pantauan">Perlu Pantauan</option>
+                <option value="rendah">Prioritas Rendah</option>
+              </select>
+            </label>
+          </div>
+
           <button type="button" class="btn-secondary" onclick="unduhPeringkat()" title="Mengunduh seluruh peringkat sesuai bobot dan sifat yang sedang dipakai">Ekspor Peringkat (CSV)</button>
 
           <div class="search-control">
@@ -382,16 +435,16 @@
         </div>
 
         <div class="table-wrap">
-          <table>
+          <table id="tabelPeringkat">
             <thead>
               <tr>
-                <th>Peringkat</th>
-                <th>Nama Balita</th>
-                <th>Berat (kg)</th>
-                <th>Tinggi (cm)</th>
-                <th>L. Kepala (cm)</th>
-                <th>L. Lengan (cm)</th>
-                <th>Skor SAW</th>
+                <th class="th-urut" data-urut="peringkat" tabindex="0" aria-sort="ascending">Peringkat <span class="panah"></span></th>
+                <th class="th-urut" data-urut="nama" tabindex="0" aria-sort="none">Nama Balita <span class="panah"></span></th>
+                <th class="th-urut" data-urut="bb" tabindex="0" aria-sort="none">Berat (kg) <span class="panah"></span></th>
+                <th class="th-urut" data-urut="tb" tabindex="0" aria-sort="none">Tinggi (cm) <span class="panah"></span></th>
+                <th class="th-urut" data-urut="lk" tabindex="0" aria-sort="none">L. Kepala (cm) <span class="panah"></span></th>
+                <th class="th-urut" data-urut="ll" tabindex="0" aria-sort="none">L. Lengan (cm) <span class="panah"></span></th>
+                <th class="th-urut" data-urut="skor" tabindex="0" aria-sort="none">Skor SAW <span class="panah"></span></th>
                 <th>Status Prioritas</th>
                 <th class="kolom-aksi">Aksi</th>
               </tr>
@@ -444,6 +497,21 @@
         </details>
 
         <details class="faq-item">
+          <summary>Bagaimana membaca rincian skor seorang balita?</summary>
+          <p>Tekan <strong>Rincian</strong> di baris balita. Tabel menampilkan nilai balita, nilai acuan (minimum atau maksimum seluruh balita), hasil normalisasi, bobot, dan kontribusi tiap kriteria. Jumlah kontribusi adalah skor akhir, sehingga kader dapat menjelaskan alasan sebuah peringkat.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Bagaimana menyimpan atau memindahkan data ke perangkat lain?</summary>
+          <p>Gunakan <strong>Cadangkan (JSON)</strong> pada panel Impor/Ekspor, lalu buka web di perangkat lain dan tekan <strong>Pulihkan dari Cadangan</strong>. Seluruh isi cadangan diperiksa dulu; jika ada data tidak valid, pemulihan dibatalkan dan data saat ini tidak berubah.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Bagaimana membandingkan dua pilihan bobot?</summary>
+          <p>Buka bagian <strong>Bandingkan</strong>, pilih Skenario A dan B. Tabel menampilkan peringkat dan skor masing-masing serta berapa tingkat balita naik atau turun.</p>
+        </details>
+
+        <details class="faq-item">
           <summary>Bagaimana membawa hasil peringkat ke musyawarah atau laporan?</summary>
           <p>Tekan <strong>Ekspor Peringkat (CSV)</strong> di atas tabel hasil. File berisi peringkat, ukuran, skor, dan status seluruh balita, disertai bobot dan sifat kriteria yang dipakai. File dapat dibuka di Excel atau Google Sheets.</p>
         </details>
@@ -480,6 +548,11 @@
       <p>© 2026 SIPOS-NOKEN • Proyek Lapangan Sistem Informasi Manajemen</p>
     </div>
   </footer>
+
+  <dialog id="dialogRincian" class="dialog-rincian" aria-label="Rincian skor balita">
+    <div id="isiRincian"></div>
+    <div class="dialog-aksi"><button type="button" id="tutupRincian" class="btn-primary">Tutup</button></div>
+  </dialog>
 
   <script src="auth.js"></script>
   <script src="script.js"></script>

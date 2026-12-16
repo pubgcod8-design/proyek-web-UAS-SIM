@@ -83,14 +83,15 @@ body {
 
 .nav-links {
   display: flex;
-  gap: 1.35rem;
+  gap: 1rem;
 }
 
 .nav-links a {
   text-decoration: none;
   color: var(--slate);
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
+  white-space: nowrap;
   transition: color 0.2s;
 }
 
@@ -658,7 +659,7 @@ tbody tr:hover { background: #f8fafc; }
 }
 
 @media print {
-  .navbar, .hero-actions, #kelola-data, #bobot-dss, #faq, .datatable-controls, .datatable-footer, button, .kolom-aksi, .layar-login {
+  .navbar, .hero-actions, #kelola-data, #bobot-dss, #faq, .datatable-controls, .datatable-footer, button, .kolom-aksi, .layar-login, dialog, #bandingkan .banding-kontrol {
     display: none !important;
   }
 }
@@ -814,3 +815,45 @@ html.terkunci .layar-login {
   cursor: pointer;
 }
 .login-judul .accent { color: var(--terra); }
+
+/* SORTIR, RINCIAN, BANDING, CADANGAN */
+.th-urut { cursor: pointer; user-select: none; white-space: nowrap; }
+.th-urut:hover { background: #e2e8f0; }
+.th-urut:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.th-urut .panah { color: var(--muted); font-size: 0.75rem; margin-left: 0.15rem; }
+.th-urut[aria-sort="ascending"] .panah, .th-urut[aria-sort="descending"] .panah { color: var(--primary-dark); }
+
+.aksi-grup { flex-wrap: wrap; }
+.aksi-rincian { color: var(--blue); }
+
+.dialog-rincian {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.5rem;
+  width: min(760px, calc(100vw - 2rem));
+  max-height: calc(100vh - 3rem);
+  overflow-y: auto;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+}
+.dialog-rincian::backdrop { background: rgba(15, 23, 42, 0.5); }
+.dialog-rincian h3 { margin: 0 0 0.4rem; }
+.dialog-aksi { display: flex; justify-content: flex-end; margin-top: 1rem; }
+.tabel-rincian { font-size: 0.85rem; }
+.tabel-rincian th, .tabel-rincian td { padding: 0.55rem 0.6rem; }
+.tabel-rincian tfoot td { background: #f8fafc; border-bottom: none; }
+
+.banding-kontrol { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+@media (max-width: 700px) { .banding-kontrol { grid-template-columns: 1fr; } }
+.banding-scroll { max-height: 520px; overflow-y: auto; }
+.naik { color: var(--primary-dark); font-weight: 700; }
+.turun { color: #b45309; font-weight: 700; }
+.sama { color: var(--muted); }
+
+.cadangan-box { border-top: 1px dashed var(--border); margin-top: 1.2rem; padding-top: 1rem; }
+.cadangan-box h4 { margin: 0 0 0.4rem; }
+.label-file { display: inline-block; }
+
+.btn-nav, .btn-keluar { white-space: nowrap; }
+.brand-sub { white-space: nowrap; }
+@media (max-width: 1180px) { .btn-nav { display: none; } }
+.aksi-grup { flex-wrap: nowrap; }

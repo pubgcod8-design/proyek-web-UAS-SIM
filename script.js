@@ -40,6 +40,16 @@ let halamanAktif = 1;
 let chartInstance = null;
 let idSedangDiedit = null; // id balita yang sedang diedit di form (null = mode tambah)
 let idSorot = null;        // id baris yang disorot setelah disimpan
+let urut = { kolom: 'peringkat', arah: 'asc' }; // urutan tampilan tabel (peringkat SAW tidak berubah)
+
+const SEMUA = (sifat) => ({ bb: sifat, ll: sifat, tb: sifat, lk: sifat });
+const SKENARIO = [
+  { id: 'standar',  nama: 'Standar Gizi (35/30/20/15, semua Cost)',          bobot: { bb: 0.35, ll: 0.30, tb: 0.20, lk: 0.15 }, sifat: SEMUA('cost') },
+  { id: 'bb',       nama: 'Prioritas Berat Badan (45/30/15/10, semua Cost)', bobot: { bb: 0.45, ll: 0.30, tb: 0.15, lk: 0.10 }, sifat: SEMUA('cost') },
+  { id: 'seimbang', nama: 'Bobot Seimbang (25% semua, semua Cost)',          bobot: { bb: 0.25, ll: 0.25, tb: 0.25, lk: 0.25 }, sifat: SEMUA('cost') },
+  { id: 'benefit',  nama: 'Semua Benefit (bobot standar)',                   bobot: { bb: 0.35, ll: 0.30, tb: 0.20, lk: 0.15 }, sifat: SEMUA('benefit') },
+  { id: 'sekarang', nama: 'Pengaturan saat ini (slider dan sifat di atas)',  dinamis: true }
+];
 
 // Pengaturan bobot & sifat terakhir yang valid (dipakai bila slider sedang tidak berjumlah 100%)
 let pengaturanTerakhir = {
@@ -227,6 +237,7 @@ document.getElementById('btnBatalEdit').addEventListener('click', keluarModeEdit
 document.getElementById('tabelHasil').addEventListener('click', function(e) {
   const tombol = e.target.closest('button[data-aksi]');
   if (!tombol) return;
+  if (tombol.dataset.aksi === 'rincian') bukaRincian(tombol.dataset.id);
   if (tombol.dataset.aksi === 'edit') mulaiEdit(tombol.dataset.id);
   if (tombol.dataset.aksi === 'hapus') hapusBalita(tombol.dataset.id);
 });
@@ -313,7 +324,7 @@ document.getElementById('fileCsv').addEventListener('change', function(e) {
   Papa.parse(file, {
     header: true,
     skipEmptyLines: false, // baris kosong dilewati manual agar nomor baris sama dengan di file
-    transformHeader: h => h.replace(/^﻿/, '').trim().toLowerCase(),
+    transformHeader: h => h.replace(/^\uFEFF/, '').trim().toLowerCase(),
     complete: function(hasil) {
       prosesImpor(hasil);
       input.value = ''; // supaya file yang sama bisa dipilih lagi setelah diperbaiki
@@ -339,9 +350,9 @@ function buatCSV(baris, amanRumus) {
   return baris.map(b => b.map(sel => csvSel(sel, amanRumus)).join(',')).join('\r\n');
 }
 
-function unduhTeks(namaFile, isi) {
-  // BOM (﻿) agar Excel membaca UTF-8 dengan benar
-  const blob = new Blob(['﻿' + isi], { type: 'text/csv;charset=utf-8;' });
+function unduhTeks(namaFile, isi, jenis, denganBom) {
+  // BOM (\uFEFF) agar Excel membaca CSV UTF-8 dengan benar
+  const blob = new Blob([(denganBom === false ? '' : '\uFEFF') + isi], { type: jenis || 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -496,6 +507,7 @@ function hitungSkorSAW(data, bobot, sifat) {
 
   const hasil = data.map(d => {
     let skor = 0;
+    const rincian = {};
     kriteria.forEach(k => {
       let r = 0;
       if (sifat[k] === 'benefit') {
@@ -504,8 +516,9 @@ function hitungSkorSAW(data, bobot, sifat) {
         r = d[k] > 0 ? ekstrem[k] / d[k] : 0;
       }
       skor += r * bobot[k];
+      rincian[k] = { nilai: d[k], sifat: sifat[k], acuan: ekstrem[k], r, bobot: bobot[k], kontribusi: r * bobot[k] };
     });
-    return { ...d, skorAngka: skor, skor: skor.toFixed(4) };
+    return { ...d, skorAngka: skor, skor: skor.toFixed(4), rincian };
   });
 
   hasil.sort((a, b) => b.skorAngka - a.skorAngka);
@@ -516,9 +529,9 @@ function hitungSkorSAW(data, bobot, sifat) {
 // Label status berdasarkan peringkat. Skor SAW bersifat relatif (membandingkan antar balita),
 // jadi "Prioritas Rendah" berarti urutannya di bawah, bukan berarti anak pasti bergizi baik.
 function labelStatus(peringkat) {
-  if (peringkat <= 3) return { teks: 'Prioritas Utama (PMT)', kelas: 'status-tinggi' };
-  if (peringkat <= 8) return { teks: 'Perlu Pantauan', kelas: 'status-sedang' };
-  return { teks: 'Prioritas Rendah', kelas: 'status-rendah' };
+  if (peringkat <= 3) return { teks: 'Prioritas Utama (PMT)', kelas: 'status-tinggi', kode: 'utama' };
+  if (peringkat <= 8) return { teks: 'Perlu Pantauan', kelas: 'status-sedang', kode: 'pantauan' };
+  return { teks: 'Prioritas Rendah', kelas: 'status-rendah', kode: 'rendah' };
 }
 
 /* ========================= TABEL & GRAFIK ========================= */
@@ -534,16 +547,25 @@ function hitungSAW() {
 
   const perHalaman = parseInt(document.getElementById('jumlahBaris').value);
 
-  // Setelah tambah/edit: kosongkan pencarian dan pindah ke halaman yang memuat baris tersebut
+  // Setelah tambah/edit: kosongkan pencarian dan filter agar barisnya pasti terlihat
   if (idSorot) {
     document.getElementById('cariNama').value = '';
-    const posisi = hasil.findIndex(h => h.id === idSorot);
-    if (posisi >= 0) halamanAktif = Math.floor(posisi / perHalaman) + 1;
+    document.getElementById('filterStatus').value = '';
   }
 
-  // Filter Pencarian & Pagination
+  // Filter pencarian + status, lalu urutkan sesuai kolom yang dipilih
   const query = document.getElementById('cariNama').value.toLowerCase();
-  const filtered = hasil.filter(item => item.nama.toLowerCase().includes(query));
+  const statusDipilih = document.getElementById('filterStatus').value;
+  const filtered = hasil
+    .filter(item => item.nama.toLowerCase().includes(query))
+    .filter(item => !statusDipilih || labelStatus(item.peringkat).kode === statusDipilih)
+    .sort(bandingkanBaris);
+
+  if (idSorot) {
+    const posisi = filtered.findIndex(h => h.id === idSorot);
+    if (posisi >= 0) halamanAktif = Math.floor(posisi / perHalaman) + 1;
+  }
+  perbaruiHeaderUrut();
 
   const totalData = filtered.length;
   const totalHalaman = Math.max(1, Math.ceil(totalData / perHalaman));
@@ -557,7 +579,7 @@ function hitungSAW() {
   if (dataTampil.length === 0) {
     const pesan = hasil.length === 0
       ? 'Belum ada data balita. Tambahkan lewat formulir atau impor file CSV.'
-      : 'Tidak ada balita yang cocok dengan pencarian.';
+      : 'Tidak ada balita yang cocok dengan pencarian atau filter.';
     tbody.innerHTML = `<tr><td colspan="9" class="baris-kosong">${pesan}</td></tr>`;
   } else {
     tbody.innerHTML = dataTampil.map(item => {
@@ -575,6 +597,7 @@ function hitungSAW() {
         <td><span class="status-pill ${status.kelas}">${status.teks}</span></td>
         <td class="kolom-aksi">
           <div class="aksi-grup">
+            <button type="button" class="aksi-btn aksi-rincian" data-aksi="rincian" data-id="${esc(item.id)}" aria-label="Rincian skor ${nama}">Rincian</button>
             <button type="button" class="aksi-btn" data-aksi="edit" data-id="${esc(item.id)}" aria-label="Edit data ${nama}">Edit</button>
             <button type="button" class="aksi-btn aksi-hapus" data-aksi="hapus" data-id="${esc(item.id)}" aria-label="Hapus data ${nama}">Hapus</button>
           </div>
@@ -596,6 +619,8 @@ function hitungSAW() {
     pagHtml += `<button class="page-btn ${i === halamanAktif ? 'active' : ''}" onclick="gantiHalaman(${i})">${i}</button>`;
   }
   pagContainer.innerHTML = pagHtml;
+
+  hitungBanding();
 
   // Grafik Batang Top 10 (dilewati bila Chart.js belum termuat atau data kosong)
   const pesanGrafik = document.getElementById('pesanGrafik');
@@ -633,6 +658,240 @@ function hitungSAW() {
     }
   });
 }
+
+/* ====================== SORTIR & FILTER TABEL ====================== */
+
+function nilaiUrut(item, kolom) {
+  if (kolom === 'nama') return item.nama.toLowerCase();
+  if (kolom === 'skor') return item.skorAngka;
+  return item[kolom]; // peringkat, bb, tb, lk, ll
+}
+
+function bandingkanBaris(a, b) {
+  const x = nilaiUrut(a, urut.kolom);
+  const y = nilaiUrut(b, urut.kolom);
+  const hasil = typeof x === 'string' ? x.localeCompare(y, 'id') : x - y;
+  if (hasil === 0) return a.peringkat - b.peringkat; // seri: ikuti peringkat SAW
+  return urut.arah === 'asc' ? hasil : -hasil;
+}
+
+function ubahUrutan(kolom) {
+  if (urut.kolom === kolom) {
+    urut.arah = urut.arah === 'asc' ? 'desc' : 'asc';
+  } else {
+    // Skor tertinggi = prioritas utama, jadi mulai dari terbesar
+    urut = { kolom, arah: kolom === 'skor' ? 'desc' : 'asc' };
+  }
+  gantiHalaman(1);
+}
+
+function perbaruiHeaderUrut() {
+  document.querySelectorAll('th[data-urut]').forEach(th => {
+    const aktif = th.dataset.urut === urut.kolom;
+    th.setAttribute('aria-sort', aktif ? (urut.arah === 'asc' ? 'ascending' : 'descending') : 'none');
+    th.querySelector('.panah').textContent = aktif ? (urut.arah === 'asc' ? '▲' : '▼') : '↕';
+  });
+}
+
+const kepalaTabel = document.querySelector('#tabelPeringkat thead');
+kepalaTabel.addEventListener('click', e => {
+  const th = e.target.closest('th[data-urut]');
+  if (th) ubahUrutan(th.dataset.urut);
+});
+kepalaTabel.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const th = e.target.closest('th[data-urut]');
+  if (th) { e.preventDefault(); ubahUrutan(th.dataset.urut); }
+});
+
+document.getElementById('filterStatus').addEventListener('change', () => gantiHalaman(1));
+
+/* ======================== RINCIAN SKOR BALITA ======================== */
+
+const dialogRincian = document.getElementById('dialogRincian');
+const NAMA_KRITERIA = [['bb', 'C1. Berat Badan (BB)', 'kg'], ['ll', 'C2. Lingkar Lengan (LL)', 'cm'], ['tb', 'C3. Tinggi Badan (TB)', 'cm'], ['lk', 'C4. Lingkar Kepala (LK)', 'cm']];
+const f4 = (n) => n.toFixed(4);
+
+function bukaRincian(id) {
+  const { bobot, sifat } = ambilPengaturan();
+  const item = hitungSkorSAW(dataBalita, bobot, sifat).find(h => h.id === id);
+  if (!item) return;
+  const status = labelStatus(item.peringkat);
+
+  const baris = NAMA_KRITERIA.map(([k, label, satuan]) => {
+    const r = item.rincian[k];
+    const cost = r.sifat !== 'benefit';
+    const rumus = cost ? `${r.acuan} / ${r.nilai}` : `${r.nilai} / ${r.acuan}`;
+    return `<tr>
+      <td>${label}</td>
+      <td>${r.nilai} ${satuan}</td>
+      <td>${cost ? 'Cost' : 'Benefit'}</td>
+      <td>${cost ? 'min' : 'maks'} ${r.acuan} ${satuan}</td>
+      <td>${rumus} = <strong>${f4(r.r)}</strong></td>
+      <td>${Math.round(r.bobot * 100)}%</td>
+      <td><strong>${f4(r.kontribusi)}</strong></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('isiRincian').innerHTML = `
+    <h3>Rincian Skor: ${esc(item.nama)}</h3>
+    <p class="muted-text">Peringkat <strong>#${item.peringkat}</strong> dari ${dataBalita.length} balita
+      • Skor SAW <strong>${item.skor}</strong>
+      • <span class="status-pill ${status.kelas}">${status.teks}</span></p>
+    <div class="table-wrap">
+      <table class="tabel-rincian">
+        <thead><tr><th>Kriteria</th><th>Nilai balita</th><th>Sifat</th><th>Nilai acuan</th><th>Normalisasi (r)</th><th>Bobot</th><th>Kontribusi</th></tr></thead>
+        <tbody>${baris}</tbody>
+        <tfoot><tr><td colspan="5"><strong>Skor akhir = jumlah kontribusi</strong></td><td>100%</td><td><strong>${item.skor}</strong></td></tr></tfoot>
+      </table>
+    </div>
+    <p class="muted-text">Rumus: <em>Cost</em> r = nilai minimum / nilai balita; <em>Benefit</em> r = nilai balita / nilai maksimum.
+      Kontribusi = bobot × r. Nilai acuan diambil dari seluruh balita yang sedang terdata. Selisih 0,0001 pada jumlah dapat terjadi karena pembulatan.</p>`;
+  if (typeof dialogRincian.showModal === 'function') dialogRincian.showModal();
+  else dialogRincian.setAttribute('open', '');
+}
+
+document.getElementById('tutupRincian').addEventListener('click', () => dialogRincian.close());
+dialogRincian.addEventListener('click', e => { if (e.target === dialogRincian) dialogRincian.close(); }); // klik di luar kartu
+
+/* ====================== BANDINGKAN DUA SKENARIO ====================== */
+
+const pilihA = document.getElementById('skenarioA');
+const pilihB = document.getElementById('skenarioB');
+[pilihA, pilihB].forEach(sel => {
+  sel.innerHTML = SKENARIO.map(sk => `<option value="${sk.id}">${esc(sk.nama)}</option>`).join('');
+  sel.addEventListener('change', hitungBanding);
+});
+pilihA.value = 'standar';
+pilihB.value = 'benefit';
+
+function ambilSkenario(id) {
+  const sk = SKENARIO.find(x => x.id === id) || SKENARIO[0];
+  if (sk.dinamis) {
+    const { bobot, sifat } = ambilPengaturan();
+    return { ...sk, bobot, sifat };
+  }
+  return sk;
+}
+
+function hitungBanding() {
+  const tbody = document.getElementById('tabelBanding');
+  const ringkas = document.getElementById('ringkasBanding');
+  if (dataBalita.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="baris-kosong">Belum ada data balita.</td></tr>';
+    ringkas.hidden = true;
+    return;
+  }
+  const A = ambilSkenario(pilihA.value);
+  const B = ambilSkenario(pilihB.value);
+  const hasilA = hitungSkorSAW(dataBalita, A.bobot, A.sifat);
+  const hasilB = hitungSkorSAW(dataBalita, B.bobot, B.sifat);
+  const petaB = new Map(hasilB.map(h => [h.id, h]));
+
+  let berubah = 0;
+  tbody.innerHTML = hasilA.map(a => {
+    const b = petaB.get(a.id);
+    const selisih = a.peringkat - b.peringkat; // positif = naik pada skenario B
+    if (selisih !== 0) berubah++;
+    const ket = selisih === 0 ? '<span class="sama">sama</span>'
+      : selisih > 0 ? `<span class="naik">▲ naik ${selisih}</span>`
+      : `<span class="turun">▼ turun ${-selisih}</span>`;
+    return `<tr>
+      <td><strong>${esc(a.nama)}</strong></td>
+      <td>#${a.peringkat}</td><td>${a.skor}</td>
+      <td>#${b.peringkat}</td><td>${b.skor}</td>
+      <td>${ket}</td>
+    </tr>`;
+  }).join('');
+
+  const top3A = hasilA.slice(0, 3).map(h => h.id).sort().join();
+  const top3B = hasilB.slice(0, 3).map(h => h.id).sort().join();
+  const teksTop3 = top3A === top3B ? 'Tiga prioritas utama sama di kedua skenario.' : 'Tiga prioritas utama berbeda antar skenario.';
+  ringkas.innerHTML = `<strong>${berubah} dari ${hasilA.length} balita</strong> berubah peringkat.
+    Prioritas #1 pada A: <strong>${esc(hasilA[0].nama)}</strong>, pada B: <strong>${esc(hasilB[0].nama)}</strong>. ${teksTop3}`;
+  ringkas.className = 'pesan ' + (berubah === 0 ? 'pesan-sukses' : 'pesan-peringatan');
+  ringkas.hidden = false;
+}
+
+/* ===================== CADANGKAN / PULIHKAN JSON ===================== */
+
+function unduhCadangan() {
+  const { bobot, sifat } = ambilPengaturan();
+  const isi = {
+    aplikasi: 'SIPOS-NOKEN',
+    versi: 1,
+    tanggal: new Date().toISOString(),
+    pengaturan: {
+      bobot: { bb: Math.round(bobot.bb * 100), ll: Math.round(bobot.ll * 100), tb: Math.round(bobot.tb * 100), lk: Math.round(bobot.lk * 100) },
+      sifat
+    },
+    data: dataBalita.map(d => ({ nama: d.nama, bb: d.bb, tb: d.tb, lk: d.lk, ll: d.ll }))
+  };
+  unduhTeks(`cadangan_sipos_noken_${tanggalHariIni()}.json`, JSON.stringify(isi, null, 2), 'application/json;charset=utf-8;', false);
+}
+
+function pulihkanCadangan(teks) {
+  let isi;
+  try { isi = JSON.parse(teks); } catch (e) {
+    tampilHasilImpor('galat', 'Pemulihan dibatalkan: file bukan JSON yang valid.');
+    return;
+  }
+  if (!isi || isi.aplikasi !== 'SIPOS-NOKEN' || !Array.isArray(isi.data)) {
+    tampilHasilImpor('galat', 'Pemulihan dibatalkan: ini bukan file cadangan SIPOS-NOKEN.');
+    return;
+  }
+
+  // Seluruh data divalidasi dulu; jika ada yang salah, tidak ada yang dipulihkan
+  const namaTerpakai = new Set();
+  const baru = [];
+  const galatBaris = [];
+  isi.data.forEach((baris, i) => {
+    const { galat, data } = validasiBalita(baris || {}, namaTerpakai);
+    if (galat.length > 0) {
+      galatBaris.push(`Data ke-${i + 1}${baris && baris.nama ? ` (${baris.nama})` : ''}: ${galat.join(' ')}`);
+      return;
+    }
+    namaTerpakai.add(kunciNama(data.nama));
+    baru.push({ id: buatId(), ...data });
+  });
+  if (galatBaris.length > 0) {
+    tampilHasilImpor('galat', `Pemulihan dibatalkan: ${galatBaris.length} data pada cadangan tidak valid.`,
+      galatBaris.slice(0, MAKS_TAMPIL_DITOLAK),
+      galatBaris.length > MAKS_TAMPIL_DITOLAK ? `...dan ${galatBaris.length - MAKS_TAMPIL_DITOLAK} data lain.` : '');
+    return;
+  }
+  if (!confirm(`Ganti ${dataBalita.length} data saat ini dengan ${baru.length} data dari cadangan?\n\nData saat ini akan tertimpa.`)) return;
+
+  dataBalita = baru;
+  keluarModeEdit();
+
+  // Pulihkan bobot dan sifat bila valid (total 100%)
+  const w = isi.pengaturan && isi.pengaturan.bobot;
+  let pengaturanDipulihkan = false;
+  if (w && ['bb', 'll', 'tb', 'lk'].every(k => Number.isInteger(w[k])) && w.bb + w.ll + w.tb + w.lk === 100) {
+    setBobot(w.bb, w.ll, w.tb, w.lk);
+    const sf = isi.pengaturan.sifat || {};
+    ['bb', 'll', 'tb', 'lk'].forEach(k => { document.getElementById('s_' + k).value = sf[k] === 'benefit' ? 'benefit' : 'cost'; });
+    cekBobot();
+    pengaturanDipulihkan = !document.getElementById('btnHitung').disabled; // slider membatasi rentang 5-70
+  }
+
+  simpanData();
+  halamanAktif = 1;
+  hitungSAW();
+  tampilHasilImpor('sukses', `Pemulihan selesai: ${baru.length} data balita dipulihkan.`, [],
+    pengaturanDipulihkan ? 'Bobot dan sifat kriteria dari cadangan ikut dipulihkan.' : 'Bobot dan sifat kriteria tidak diubah.');
+}
+
+document.getElementById('fileCadangan').addEventListener('change', function(e) {
+  const input = e.target;
+  const file = input.files[0];
+  if (!file) return;
+  const pembaca = new FileReader();
+  pembaca.onload = () => { pulihkanCadangan(String(pembaca.result)); input.value = ''; };
+  pembaca.onerror = () => { tampilHasilImpor('galat', 'File cadangan tidak dapat dibaca.'); input.value = ''; };
+  pembaca.readAsText(file);
+});
 
 hitungSAW();
 
